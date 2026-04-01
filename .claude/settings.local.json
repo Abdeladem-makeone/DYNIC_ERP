@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npx tsc:*)",
+      "Bash(\"C:/Users/abdel/Documents/applications/en cours/DYNIC_ERP/.gitignore\":*)",
+      "Bash(\"C:/Users/abdel/Documents/applications/en cours/DYNIC_ERP/src/lib/api.ts\":*)"
+    ]
+  }
+}

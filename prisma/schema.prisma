@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Client {
+  id             Int      @id @default(autoincrement())
+  // Informations communes
+  type           String   @default("Société") // Société | Profession libérale | Particulier
+  nom            String
+  contact        String
+  email          String
+  telephone      String   @default("")
+  ville          String
+  adresse        String   @default("")
+  statut         String   // Client | Prospect
+  ca             String   @default("0 MAD")
+
+  // Société
+  ice            String   @default("") // Identifiant Commun de l'Entreprise
+  rc             String   @default("") // Registre de Commerce
+  if_fiscal      String   @default("") // Identifiant Fiscal
+  patente        String   @default("") // Numéro de patente
+  cnss           String   @default("") // Numéro CNSS
+  formeJuridique String   @default("") // SARL, SA, SNC...
+  capitalSocial  String   @default("")
+
+  // Profession libérale
+  profession     String   @default("")
+  ordreNum       String   @default("") // N° ordre professionnel
+
+  // Particulier
+  cin            String   @default("") // Carte Nationale d'Identité
+  dateNaissance  String   @default("")
+
+  // Logo (base64 data URL — Société et Profession libérale)
+  logo           String   @default("")
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Article {
+  id           Int      @id @default(autoincrement())
+  type         String   // "Produit" | "Service"
+  ref          String   @unique
+  designation  String
+  description  String   @default("")
+  prixUnitaire Float    @default(0)
+  tva          Int      @default(20)
+  unite        String   @default("pcs")
+  categorie    String   @default("")
+
+  // Conditionnement
+  condActive   Boolean  @default(false)
+  condType     String   @default("")   // Boîte, Carton, Rouleau, Sachet, Palette…
+  condQte      Float    @default(1)    // Nb d'unités de base par conditionnement
+  condUnite    String   @default("")   // Label affiché (ex: "rouleau de 50 m")
+
+  // Stock (Produits uniquement)
+  stockActuel  Float    @default(0)
+  stockMin     Float    @default(0)
+
+  actif        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
