@@ -2,36 +2,9 @@ import { useRef } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
-import { Ligne, ligneHT, tvaDetails, calcTotaux, fmt, TAUX_TVA } from "@/data/catalogue";
+import { Ligne, ligneHT, tvaDetails, calcTotaux, fmt, TAUX_TVA, montantEnLettres } from "@/data/catalogue";
 
-// ─── Montant en lettres ───────────────────────────────────────────────────────
-
-const U = ["","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf"];
-const T = ["","","vingt","trente","quarante","cinquante","soixante","soixante","quatre-vingt","quatre-vingt"];
-function diz(n: number): string {
-  if (n < 20) return U[n];
-  const t = Math.floor(n/10), u = n%10;
-  if (t===7||t===9) return T[t]+(u===1&&t===7?"-et-":"-")+U[10+u];
-  if (u===0) return T[t]+(t===8?"s":"");
-  if (u===1&&t!==8) return T[t]+"-et-un";
-  return T[t]+"-"+U[u];
-}
-function cent(n: number): string {
-  if (n<100) return diz(n);
-  const c=Math.floor(n/100),r=n%100;
-  return (c===1?"":U[c]+"-")+"cent"+(r===0&&c>1?"s":r>0?"-"+diz(r):"");
-}
-export function montantEnLettres(n: number): string {
-  const entier=Math.floor(n), centimes=Math.round((n-entier)*100);
-  if (entier===0) return "Zéro dirham";
-  let s="";
-  if (entier>=1_000_000) { const m=Math.floor(entier/1_000_000); s+=cent(m)+(m===1?" million ":" millions "); }
-  if (entier>=1_000) { const k=Math.floor(entier/1_000)%1_000; if(k===1)s+="mille "; else if(k>1)s+=cent(k)+" mille "; }
-  const r=entier%1_000; if(r>0) s+=cent(r);
-  s=s.trim()+(entier>1?" dirhams":" dirham");
-  if(centimes>0) s+=" et "+diz(centimes)+(centimes>1?" centimes":" centime");
-  return s.charAt(0).toUpperCase()+s.slice(1);
-}
+export { montantEnLettres };
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
