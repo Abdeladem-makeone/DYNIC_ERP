@@ -6,15 +6,17 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
 import {
   Eye, Pencil, ArrowLeft, Receipt, Truck, XCircle,
-  Download, Search, X, ShoppingCart, CheckCircle, Clock, Package, Ban, Trash2,
+  Download, ShoppingCart, CheckCircle, Clock, Package, Ban, Trash2, Check,
 } from "lucide-react";
 import { ClientSelector } from "@/components/forms/ClientSelector";
-import { LignesEditor, TotauxBloc } from "@/components/forms/LignesEditor";
-import { ApercuDocument } from "@/components/forms/ApercuDocument";
-import { Ligne, newLigne, calcTotaux, fmt, ligneHT } from "@/data/catalogue";
+import {
+  ContentHead, FilterBar, StatusBadge, TypePill,
+  DocLinesEditor, DocTotalsPanel, DocumentA4,
+} from "@/components/commercial";
+import type { Chip } from "@/components/commercial";
+import { Ligne, newLigne, calcDoc, fmt, ligneHT } from "@/data/catalogue";
 import { PageLoader } from "@/components/PageLoader";
 import { EmptyState, EmptyRow } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
@@ -26,7 +28,7 @@ import { toast } from "@/components/ui/sonner";
 interface CommandeAPI {
   id: string;
   numero: string;
-  client: { id: string; nom: string };
+  client: { id: string; nom: string; adresse?: string | null; ville?: string | null; ice?: string | null; if_fiscal?: string | null; telephone?: string | null };
   objet: string | null;
   date: string;
   livraison: string | null;
@@ -61,29 +63,26 @@ const STATUT_TO_DB: Record<string, string> = {
   "En attente": "EN_ATTENTE", "Confirmée": "CONFIRMEE", "En cours": "EN_COURS", "Livrée": "LIVREE", "Annulée": "ANNULEE",
 };
 const STATUTS_DISPLAY = ["En attente", "Confirmée", "En cours", "Livrée", "Annulée"];
+const STATUS_CHIPS: Chip[] = [
+  { value: "tous", label: "Tous" },
+  ...Object.entries(DB_TO_STATUT).map(([value, label]) => ({ value, label })),
+];
 
 function statutLabel(s: string) { return DB_TO_STATUT[s] ?? s; }
 
-const STATUT_FLOW: { id: string; icon: React.ElementType; color: string }[] = [
-  { id: "En attente",  icon: Clock,        color: "text-amber-500"   },
-  { id: "Confirmée",   icon: CheckCircle,  color: "text-blue-500"    },
-  { id: "En cours",    icon: Package,      color: "text-purple-500"  },
-  { id: "Livrée",      icon: Truck,        color: "text-emerald-500" },
-];
+const STATUT_FLOW = ["EN_ATTENTE", "CONFIRMEE", "EN_COURS", "LIVREE"] as const;
+const FLOW_META: Record<string, { label: string; icon: React.ElementType }> = {
+  EN_ATTENTE: { label: "En attente", icon: Clock },
+  CONFIRMEE:  { label: "Confirmée",  icon: CheckCircle },
+  EN_COURS:   { label: "En cours",   icon: Package },
+  LIVREE:     { label: "Livrée",     icon: Truck },
+};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const today   = () => new Date().toISOString().slice(0, 10);
 const inDays  = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
 const isoDate = (d?: string) => d ? `${d}T00:00:00.000Z` : undefined;
-
-const badgeStatut = (s: string) => {
-  const label = statutLabel(s);
-  if (label === "Livrée")    return "badge-success";
-  if (label === "En cours" || label === "Confirmée") return "badge-info";
-  if (label === "Annulée")   return "badge-destructive";
-  return "badge-warning";
-};
 
 function apiLigneToLigne(l: LigneAPI, i: number): Ligne {
   return {
@@ -123,7 +122,7 @@ function exportCSV(commandes: CommandeAPI[]) {
     ]),
   ];
   const csv = rows.map(r => r.map(v => `"${v}"`).join(";")).join("\n");
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = "commandes.csv"; a.click();
@@ -135,9 +134,12 @@ function LignesDetail({ lignes }: { lignes: Ligne[] }) {
     <p className="text-sm text-muted-foreground text-center py-4 italic">Aucune ligne.</p>
   );
   return (
-    <table className="data-table text-sm">
+    <table className="data-table">
       <thead>
-        <tr><th>Désignation</th><th>Qté</th><th>P.U. HT</th><th>Remise</th><th>TVA</th><th className="text-right">Total HT</th></tr>
+        <tr>
+          <th>Désignation</th><th>Qté</th><th>P.U. HT</th><th>Remise</th><th>TVA</th>
+          <th className="text-right">Total HT</th>
+        </tr>
       </thead>
       <tbody>
         {lignes.map(l => (
@@ -147,10 +149,10 @@ function LignesDetail({ lignes }: { lignes: Ligne[] }) {
               {l.description && <p className="text-xs text-muted-foreground">{l.description}</p>}
             </td>
             <td>{l.quantite} {l.unite}</td>
-            <td>{fmt(l.prixUnitaire)} MAD</td>
+            <td className="font-mono tabular-nums">{fmt(l.prixUnitaire)}</td>
             <td>{l.remise > 0 ? `-${l.remise}%` : "—"}</td>
             <td>{l.tva}%</td>
-            <td className="text-right font-medium">{fmt(ligneHT(l))} MAD</td>
+            <td className="text-right font-mono tabular-nums font-medium">{fmt(ligneHT(l))}</td>
           </tr>
         ))}
       </tbody>
@@ -298,7 +300,7 @@ export default function CommandesPage() {
   const filtered = commandes.filter(c => {
     const q = search.toLowerCase();
     if (q && !c.numero.toLowerCase().includes(q) && !c.client.nom.toLowerCase().includes(q) && !(c.objet ?? "").toLowerCase().includes(q)) return false;
-    if (filterStatut !== "tous" && statutLabel(c.statut) !== filterStatut) return false;
+    if (filterStatut !== "tous" && c.statut !== filterStatut) return false;
     return true;
   });
 
@@ -308,68 +310,82 @@ export default function CommandesPage() {
     const apercuRef = editingId ? commandes.find(c => c.id === editingId)?.numero ?? "CMD-XXX" : "CMD-NOUVEAU";
     return (
       <div>
-        <div className="module-header">
-          <div className="flex items-center gap-3">
-            <button onClick={goList} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft size={16} /> Retour
+        <ContentHead
+          title={editingId ? "Modifier la commande" : "Nouvelle commande"}
+          subtitle={clientNom || undefined}
+          back={
+            <button onClick={goList} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft size={13} /> Commandes
             </button>
-            <h1 className="module-title">{editingId ? "Modifier la commande" : "Nouvelle commande"}</h1>
-          </div>
-          <Button type="button" variant="outline" onClick={() => setApercu(true)} className="gap-1.5">
+          }
+        >
+          <Button type="button" variant="outline" className="gap-1.5" onClick={() => setApercu(true)}>
             <Eye size={15} /> Aperçu
           </Button>
-        </div>
+          <Button type="submit" form="commande-form" className="gap-1.5"
+            disabled={createMut.isPending || updateMut.isPending}>
+            <Check size={15} /> Enregistrer
+          </Button>
+        </ContentHead>
 
-        <form onSubmit={handleSubmit}>
-          <div className="bg-card rounded-xl border p-6 space-y-5">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Client *</Label>
-                <ClientSelector value={clientNom} onChange={setClientNom} onSelect={c => setClientId(c.id)} />
-                <input type="text" value={clientId} onChange={() => {}} required className="sr-only" tabIndex={-1} />
-              </div>
+        <form id="commande-form" onSubmit={handleSubmit}
+          className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-3.5 items-start">
+          <div className="flex flex-col gap-3.5">
+            <div className="rounded-lg border bg-card p-4 shadow-card space-y-3">
+              <h3 className="text-sm font-semibold text-foreground">Informations du document</h3>
               <div className="space-y-1.5">
                 <Label>Objet *</Label>
                 <Input value={objet} onChange={e => setObjet(e.target.value)} required placeholder="Description de la commande" />
               </div>
-            </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <Label>Date commande</Label>
-                <Input type="date" value={date} onChange={e => setDate(e.target.value)} />
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label>Date commande</Label>
+                  <Input type="date" value={date} onChange={e => setDate(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Livraison prévue</Label>
+                  <Input type="date" value={livraison} onChange={e => setLivraison(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Statut</Label>
+                  <Select value={statut} onValueChange={setStatut}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{STATUTS_DISPLAY.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Livraison prévue</Label>
-                <Input type="date" value={livraison} onChange={e => setLivraison(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Statut</Label>
-                <Select value={statut} onValueChange={setStatut}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{STATUTS_DISPLAY.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
             </div>
-            <Separator />
-            <LignesEditor lignes={lignes} onChange={setLignes} />
-            <TotauxBloc lignes={lignes} />
-            <Separator />
-            <div className="space-y-1.5">
-              <Label>Notes internes</Label>
-              <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Remarques, conditions particulières…" />
+
+            <div className="rounded-lg border bg-card p-4 shadow-card space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">Client</h3>
+              <ClientSelector value={clientNom} onChange={setClientNom} onSelect={c => setClientId(c.id)} />
+              <input type="text" value={clientId} onChange={() => {}} required className="sr-only" tabIndex={-1} />
             </div>
-            <div className="flex justify-between items-center pt-2">
+
+            <DocLinesEditor lignes={lignes} onChange={setLignes} />
+
+            <div className="rounded-lg border bg-card p-4 shadow-card space-y-1.5">
+              <h3 className="text-sm font-semibold text-foreground">Notes internes</h3>
+              <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
+                placeholder="Remarques, conditions particulières…" />
+            </div>
+
+            <div className="flex justify-between items-center">
               <Button type="button" variant="outline" onClick={goList}>Annuler</Button>
               <Button type="submit" disabled={createMut.isPending || updateMut.isPending}>
                 {editingId ? "Enregistrer les modifications" : "Créer la commande"}
               </Button>
             </div>
           </div>
+
+          <div className="lg:sticky lg:top-4">
+            <DocTotalsPanel lignes={lignes} />
+          </div>
         </form>
 
-        <ApercuDocument open={apercu} onClose={() => setApercu(false)} type="commande"
-          header={{ ref: apercuRef, client: clientNom, objet, date, dateLivraison: livraison, statut, notes }}
-          lignes={lignes} />
+        <DocumentA4 open={apercu} onClose={() => setApercu(false)}
+          header={{ type: "commande", numero: apercuRef, date, echeance: livraison, statut: STATUT_TO_DB[statut], notes }}
+          party={{ nom: clientNom }} lignes={lignes} />
       </div>
     );
   }
@@ -380,53 +396,60 @@ export default function CommandesPage() {
     const c = detailRes ?? commandes.find(x => x.id === detailId);
     if (detailLoading || !c) return <PageLoader rows={4} columns={4} />;
 
-    const totaux = calcTotaux(detailLignes);
-    const flowIdx = STATUT_FLOW.findIndex(s => s.id === statutLabel(c.statut));
+    const totaux = calcDoc(detailLignes);
+    const flowIdx = STATUT_FLOW.indexOf(c.statut as typeof STATUT_FLOW[number]);
 
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <button onClick={goList} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft size={16} /> Commandes
+        <ContentHead
+          title={
+            <span className="flex items-center gap-3">
+              <TypePill type="commande" />
+              {c.numero}
+              <StatusBadge status={c.statut} />
+            </span>
+          }
+          subtitle={`${c.client.nom} · ${c.date.slice(0, 10)}`}
+          back={
+            <button onClick={goList} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft size={13} /> Commandes
             </button>
-            <h1 className="text-xl font-bold text-foreground">{c.numero}</h1>
-            <span className={badgeStatut(c.statut)}>{statutLabel(c.statut)}</span>
-          </div>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(c)}>
-              <Pencil size={13} /> Modifier
+          }
+        >
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(c)}>
+            <Pencil size={13} /> Modifier
+          </Button>
+          {c.statut !== "ANNULEE" && c.statut !== "LIVREE" && (
+            <Button size="sm" className="gap-1.5"
+              onClick={() => { statutMut.mutate({ id: c.id, s: "LIVREE" }); toast.success("Livrée"); }}>
+              <Truck size={13} /> Marquer livrée
             </Button>
-            {c.statut !== "ANNULEE" && c.statut !== "LIVREE" && (
-              <Button size="sm" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-                onClick={() => { statutMut.mutate({ id: c.id, s: "LIVREE" }); toast.success("Livrée"); }}>
-                <Truck size={13} /> Marquer livrée
-              </Button>
-            )}
-            {(!c.factures || c.factures.length === 0) && c.statut !== "ANNULEE" && (
-              <Button size="sm" className="gap-1.5"
-                onClick={() => facturerMut.mutate(c.id)} disabled={facturerMut.isPending}>
-                <Receipt size={13} /> Générer facture
-              </Button>
-            )}
-          </div>
-        </div>
+          )}
+          {(!c.factures || c.factures.length === 0) && c.statut !== "ANNULEE" && (
+            <Button size="sm" className="gap-1.5"
+              onClick={() => facturerMut.mutate(c.id)} disabled={facturerMut.isPending}>
+              <Receipt size={13} /> Générer facture
+            </Button>
+          )}
+        </ContentHead>
 
         {c.statut !== "ANNULEE" && (
-          <div className="bg-card border rounded-xl p-4">
+          <div className="rounded-lg border bg-card p-4 shadow-card">
             <div className="flex items-center justify-between">
               {STATUT_FLOW.map((s, i) => {
-                const done   = i < flowIdx;
-                const active = i === flowIdx;
-                const Icon   = s.icon;
+                const done   = flowIdx > i;
+                const active = flowIdx === i;
+                const Icon   = FLOW_META[s].icon;
                 return (
-                  <div key={s.id} className="flex-1 flex flex-col items-center gap-1">
+                  <div key={s} className="flex-1 flex flex-col items-center gap-1">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors ${
-                      active ? "border-primary bg-primary/10" : done ? "border-emerald-500 bg-emerald-50" : "border-border bg-muted/30"
+                      active ? "border-primary bg-primary/10" : done ? "border-success bg-success/10" : "border-border bg-muted/40"
                     }`}>
-                      <Icon size={14} className={active ? "text-primary" : done ? "text-emerald-500" : "text-muted-foreground"} />
+                      <Icon size={14} className={active ? "text-primary" : done ? "text-success" : "text-muted-foreground"} />
                     </div>
-                    <span className={`text-[10px] font-medium text-center ${active ? "text-primary" : done ? "text-emerald-600" : "text-muted-foreground"}`}>{s.id}</span>
+                    <span className={`text-[10px] font-medium text-center ${active ? "text-primary" : done ? "text-success" : "text-muted-foreground"}`}>
+                      {FLOW_META[s].label}
+                    </span>
                   </div>
                 );
               })}
@@ -438,10 +461,10 @@ export default function CommandesPage() {
           {[
             { label: "Client",         value: c.client.nom },
             { label: "Date commande",  value: c.date.slice(0, 10) },
-            { label: "Livraison prev.", value: c.livraison?.slice(0, 10) ?? "—" },
+            { label: "Livraison prév.", value: c.livraison?.slice(0, 10) ?? "—" },
             { label: "Montant TTC",    value: `${fmt(Number(c.total))} MAD` },
           ].map(i => (
-            <div key={i.label} className="bg-card border rounded-lg p-3">
+            <div key={i.label} className="rounded-lg border bg-card p-3 shadow-card">
               <p className="text-xs text-muted-foreground mb-0.5">{i.label}</p>
               <p className="text-sm font-semibold text-foreground">{i.value}</p>
             </div>
@@ -449,60 +472,58 @@ export default function CommandesPage() {
         </div>
 
         {(c.devis || (c.factures && c.factures.length > 0)) && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {c.devis && (
-              <button onClick={() => navigate("/vente/devis")} className="flex items-center gap-1.5 text-xs text-blue-600 hover:underline bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
+              <button onClick={() => navigate("/vente/devis")} className="flex items-center gap-1.5 text-xs text-info hover:underline bg-info/10 px-2.5 py-1 rounded-md border border-info/20">
                 ← Devis {c.devis.numero}
               </button>
             )}
             {c.factures?.map(f => (
-              <button key={f.id} onClick={() => navigate("/finance/facturation")} className="flex items-center gap-1.5 text-xs text-emerald-600 hover:underline bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
+              <button key={f.id} onClick={() => navigate("/finance/facturation")} className="flex items-center gap-1.5 text-xs text-accent-foreground hover:underline bg-accent px-2.5 py-1 rounded-md border border-accent-foreground/10">
                 Facture → {f.numero}
               </button>
             ))}
           </div>
         )}
 
-        <div className="bg-card border rounded-xl p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-foreground">Produits & Services</h2>
+        <div className="rounded-lg border bg-card shadow-card overflow-hidden">
+          <div className="px-4 py-3 border-b">
+            <h3 className="text-sm font-semibold text-foreground">Produits & services</h3>
+          </div>
           <LignesDetail lignes={detailLignes} />
           {detailLignes.length > 0 && (
-            <>
-              <Separator />
-              <div className="flex justify-end">
-                <div className="w-64 space-y-1.5 text-sm">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Sous-total HT</span><span>{fmt(totaux.ht)} MAD</span>
-                  </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>TVA</span><span>{fmt(totaux.tva)} MAD</span>
-                  </div>
-                  <Separator />
-                  <div className="flex justify-between font-bold text-foreground text-base">
-                    <span>Total TTC</span><span>{fmt(totaux.ttc)} MAD</span>
-                  </div>
+            <div className="flex justify-end p-4 border-t">
+              <div className="w-64 space-y-1.5 text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Sous-total HT</span><span className="font-mono tabular-nums">{fmt(totaux.totalHT)} MAD</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>TVA</span><span className="font-mono tabular-nums">{fmt(totaux.totalTVA)} MAD</span>
+                </div>
+                <div className="flex justify-between font-bold text-foreground text-base pt-1.5 border-t">
+                  <span>Total TTC</span><span className="font-mono tabular-nums">{fmt(totaux.totalTTC)} MAD</span>
                 </div>
               </div>
-            </>
+            </div>
           )}
         </div>
 
         {c.notes && (
-          <div className="bg-card border rounded-xl p-4">
+          <div className="rounded-lg border bg-card p-4 shadow-card">
             <p className="text-xs font-semibold text-muted-foreground mb-1">Notes</p>
-            <p className="text-sm text-foreground">{c.notes}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{c.notes}</p>
           </div>
         )}
 
         <div className="flex gap-2 flex-wrap">
           {c.statut !== "ANNULEE" && c.statut !== "LIVREE" && (
-            <Button size="sm" variant="outline" className="gap-1.5 text-red-500 hover:text-red-600 hover:bg-red-50 border-red-200"
+            <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:bg-destructive/10"
               onClick={() => { statutMut.mutate({ id: c.id, s: "ANNULEE" }); toast.error("Annulée"); goList(); }}>
               <Ban size={13} /> Annuler la commande
             </Button>
           )}
           {(c.statut === "ANNULEE" || (!c.factures?.length && c.statut !== "EN_COURS" && c.statut !== "LIVREE")) && (
-            <Button size="sm" variant="outline" className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+            <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:bg-destructive/10"
               onClick={() => { if (confirm(`Supprimer la commande ${c.numero} définitivement ?`)) deleteMut.mutate(c.id); }}
               disabled={deleteMut.isPending}>
               <Trash2 size={13} /> Supprimer
@@ -520,85 +541,70 @@ export default function CommandesPage() {
 
   return (
     <div>
-      <div className="module-header">
-        <h1 className="module-title">Commandes</h1>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={() => exportCSV(commandes)} disabled={commandes.length === 0}>
-            <Download size={13} /> Exporter
-          </Button>
-          <Button size="sm" className="gap-1.5 h-8" onClick={openCreate}>
-            <ShoppingCart size={13} /> + Nouvelle commande
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Réf., client, objet…" value={search} onChange={e => setSearch(e.target.value)} className="pl-8 h-8 text-sm" />
-        </div>
-        <Select value={filterStatut} onValueChange={setFilterStatut}>
-          <SelectTrigger className="h-8 w-40 text-sm"><SelectValue placeholder="Statut" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="tous">Tous statuts</SelectItem>
-            {STATUTS_DISPLAY.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        {(search || filterStatut !== "tous") && (
-          <button onClick={() => { setSearch(""); setFilterStatut("tous"); }} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
-            <X size={12} /> Réinitialiser
-          </button>
-        )}
-        <span className="text-xs text-muted-foreground ml-auto">{filtered.length} commande{filtered.length !== 1 ? "s" : ""}</span>
-      </div>
+      <ContentHead title="Commandes" subtitle={`${filtered.length} commande${filtered.length !== 1 ? "s" : ""}`}>
+        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => exportCSV(commandes)} disabled={commandes.length === 0}>
+          <Download size={13} /> Exporter
+        </Button>
+        <Button size="sm" className="gap-1.5" onClick={openCreate}>
+          <ShoppingCart size={13} /> Nouvelle commande
+        </Button>
+      </ContentHead>
 
       {commandes.length === 0 ? (
         <EmptyState module="commandes" title="Aucune commande" description="Créez votre première commande ou convertissez un devis." actionLabel="Nouvelle commande" onAction={openCreate} />
       ) : (
-        <div className="bg-card rounded-xl border">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Numéro</th><th>Client</th><th>Objet</th><th>Montant TTC</th>
-                <th>Statut</th><th>Date</th><th>Livraison</th><th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <EmptyRow colSpan={8} message="Aucune commande ne correspond aux filtres" />
-              ) : filtered.map(c => (
-                <tr key={c.id} className="cursor-pointer" onClick={() => openDetail(c)}>
-                  <td className="font-medium text-primary">{c.numero}</td>
-                  <td className="font-medium text-foreground">{c.client.nom}</td>
-                  <td className="max-w-[140px] truncate text-muted-foreground">{c.objet ?? "—"}</td>
-                  <td className="font-semibold">{fmt(Number(c.total))} MAD</td>
-                  <td onClick={e => e.stopPropagation()}>
-                    <span className={badgeStatut(c.statut)}>{statutLabel(c.statut)}</span>
-                  </td>
-                  <td className="text-muted-foreground text-sm">{c.date.slice(0, 10)}</td>
-                  <td className="text-muted-foreground text-sm">{c.livraison?.slice(0, 10) ?? "—"}</td>
-                  <td onClick={e => e.stopPropagation()}>
-                    <div className="flex items-center gap-0.5">
-                      <button onClick={() => openDetail(c)} title="Voir" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><Eye size={14} /></button>
-                      <button onClick={() => openEdit(c)} title="Modifier" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Pencil size={14} /></button>
-                      {(!c.factures || c.factures.length === 0) && c.statut !== "ANNULEE" && (
-                        <button onClick={() => facturerMut.mutate(c.id)} title="Générer facture" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Receipt size={14} /></button>
-                      )}
-                      {c.statut !== "LIVREE" && c.statut !== "ANNULEE" && (
-                        <button onClick={() => { statutMut.mutate({ id: c.id, s: "LIVREE" }); toast.success("Livrée"); }} title="Marquer livrée" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-emerald-500 transition-colors"><Truck size={14} /></button>
-                      )}
-                      {c.statut !== "ANNULEE" && c.statut !== "LIVREE" && (
-                        <button onClick={() => { statutMut.mutate({ id: c.id, s: "ANNULEE" }); toast.error("Annulée"); }} title="Annuler" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-red-500 transition-colors"><XCircle size={14} /></button>
-                      )}
-                      {c.statut === "ANNULEE" && (
-                        <button onClick={() => { if (confirm(`Supprimer ${c.numero} ?`)) deleteMut.mutate(c.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors"><Trash2 size={14} /></button>
-                      )}
-                    </div>
-                  </td>
+        <div className="rounded-lg border bg-card shadow-card overflow-hidden">
+          <FilterBar
+            search={search} onSearch={setSearch}
+            placeholder="Réf., client, objet…"
+            chips={STATUS_CHIPS} active={filterStatut} onChip={setFilterStatut}
+          />
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Numéro</th><th>Client</th><th>Objet</th>
+                  <th className="text-right">Montant TTC</th>
+                  <th>Statut</th><th>Date</th><th>Livraison</th><th className="text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <EmptyRow colSpan={8} message="Aucune commande ne correspond aux filtres" />
+                ) : filtered.map(c => (
+                  <tr key={c.id} className="cursor-pointer" onClick={() => openDetail(c)}>
+                    <td className="font-mono font-semibold text-foreground">{c.numero}</td>
+                    <td className="font-medium text-foreground">{c.client.nom}</td>
+                    <td className="max-w-[140px] truncate text-muted-foreground">{c.objet ?? "—"}</td>
+                    <td className="text-right font-mono tabular-nums font-semibold">{fmt(Number(c.total))} MAD</td>
+                    <td onClick={e => e.stopPropagation()}>
+                      <StatusBadge status={c.statut} />
+                    </td>
+                    <td className="text-muted-foreground text-sm">{c.date.slice(0, 10)}</td>
+                    <td className="text-muted-foreground text-sm">{c.livraison?.slice(0, 10) ?? "—"}</td>
+                    <td onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-0.5">
+                        <button onClick={() => openDetail(c)} title="Voir" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><Eye size={14} /></button>
+                        <button onClick={() => openEdit(c)} title="Modifier" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Pencil size={14} /></button>
+                        {(!c.factures || c.factures.length === 0) && c.statut !== "ANNULEE" && (
+                          <button onClick={() => facturerMut.mutate(c.id)} title="Générer facture" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Receipt size={14} /></button>
+                        )}
+                        {c.statut !== "LIVREE" && c.statut !== "ANNULEE" && (
+                          <button onClick={() => { statutMut.mutate({ id: c.id, s: "LIVREE" }); toast.success("Livrée"); }} title="Marquer livrée" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-success transition-colors"><Truck size={14} /></button>
+                        )}
+                        {c.statut !== "ANNULEE" && c.statut !== "LIVREE" && (
+                          <button onClick={() => { statutMut.mutate({ id: c.id, s: "ANNULEE" }); toast.error("Annulée"); }} title="Annuler" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive transition-colors"><XCircle size={14} /></button>
+                        )}
+                        {c.statut === "ANNULEE" && (
+                          <button onClick={() => { if (confirm(`Supprimer ${c.numero} ?`)) deleteMut.mutate(c.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 size={14} /></button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

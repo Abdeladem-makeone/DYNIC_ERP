@@ -1,14 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import { useQuery }    from "@tanstack/react-query";
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  AreaChart, Area, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import {
   TrendingUp, ArrowUpRight, ArrowDownRight, Minus,
-  CreditCard, Wrench, FolderOpen, Package, Users, AlertTriangle, Loader2,
+  CreditCard, Wrench, FolderOpen, Package, Users, AlertTriangle,
 } from "lucide-react";
 import { apiGet } from "@/lib/api";
+import { ContentHead, StatusBadge } from "@/components/commercial";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,25 +31,21 @@ interface ActivityData {
   intParType:     { type: string; count: number }[];
 }
 
-// ─── Couleurs pie ─────────────────────────────────────────────────────────────
+// ─── Couleurs graphiques (recharts exige des couleurs littérales) ─────────────
 
-const PIE_COLORS = ["#14b8a6", "#6366f1", "#f59e0b", "#ef4444", "#8b5cf6", "#10b981"];
-
-const STATUT_COLORS: Record<string, string> = {
-  PAYEE:               "bg-green-100 text-green-700",
-  PARTIELLEMENT_PAYEE: "bg-amber-100 text-amber-700",
-  EN_RETARD:           "bg-red-100 text-red-600",
-  ENVOYEE:             "bg-blue-100 text-blue-700",
-  EN_ATTENTE:          "bg-orange-100 text-orange-700",
-  BROUILLON:           "bg-gray-100 text-gray-600",
-};
-
-const STATUT_LABELS: Record<string, string> = {
-  PAYEE: "Payée", PARTIELLEMENT_PAYEE: "Part.", EN_RETARD: "Retard",
-  ENVOYEE: "Envoyée", EN_ATTENTE: "En attente", BROUILLON: "Brouillon",
-};
+const TEAL = "#18a78a";
+const AMBER = "#b9860b";
+const PIE_COLORS = ["#18a78a", "#3856b9", "#b9860b", "#e23b2c", "#6240b6", "#117a4d"];
 
 // ─── KPI card ─────────────────────────────────────────────────────────────────
+
+const KPI_TONE: Record<string, string> = {
+  primary: "bg-primary/10 text-primary",
+  green:   "bg-success/10 text-success",
+  amber:   "bg-warning/10 text-warning",
+  red:     "bg-destructive/10 text-destructive",
+  purple:  "bg-accent text-accent-foreground",
+};
 
 function KpiCard({
   title, value, sub, change, up, icon, color = "primary", onClick,
@@ -58,22 +55,16 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`bg-white rounded-xl border border-border p-4 flex gap-3 items-start ${onClick ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}
+      className={`rounded-lg border bg-card p-4 flex gap-3 items-start shadow-card ${onClick ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}
       onClick={onClick}
     >
-      <div className={`p-2.5 rounded-lg mt-0.5 ${
-        color === "primary" ? "bg-primary/10 text-primary" :
-        color === "green"   ? "bg-green-100 text-green-600" :
-        color === "amber"   ? "bg-amber-100 text-amber-600" :
-        color === "red"     ? "bg-red-100 text-red-500" :
-        "bg-purple-100 text-purple-600"
-      }`}>{icon}</div>
+      <div className={`p-2.5 rounded-md mt-0.5 ${KPI_TONE[color] ?? KPI_TONE.primary}`}>{icon}</div>
       <div className="flex-1 min-w-0">
         <p className="text-xs text-muted-foreground">{title}</p>
-        <p className="text-xl font-bold truncate">{value}</p>
+        <p className="text-xl font-bold truncate tabular-nums">{value}</p>
         {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         {change && (
-          <div className={`flex items-center gap-1 text-xs mt-0.5 ${up === true ? "text-green-600" : up === false ? "text-red-500" : "text-muted-foreground"}`}>
+          <div className={`flex items-center gap-1 text-xs mt-0.5 ${up === true ? "text-success" : up === false ? "text-destructive" : "text-muted-foreground"}`}>
             {up === true  ? <ArrowUpRight className="h-3 w-3" /> :
              up === false ? <ArrowDownRight className="h-3 w-3" /> :
              <Minus className="h-3 w-3" />}
@@ -88,7 +79,7 @@ function KpiCard({
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number; name: string; color: string }[]; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border border-border rounded-lg shadow-lg p-3 text-xs">
+    <div className="bg-card border rounded-lg shadow-card-hover p-3 text-xs text-foreground">
       <p className="font-semibold mb-1">{label}</p>
       {payload.map((p, i) => (
         <p key={i} style={{ color: p.color }}>{p.name}: {p.value.toLocaleString("fr-MA")} MAD</p>
@@ -100,7 +91,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 function PieTooltip({ active, payload }: { active?: boolean; payload?: { name: string; value: number }[] }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border border-border rounded-lg shadow p-2 text-xs">
+    <div className="bg-card border rounded-lg shadow-card p-2 text-xs text-foreground">
       <p className="font-medium">{payload[0].name}</p>
       <p className="text-muted-foreground">{payload[0].value} interventions</p>
     </div>
@@ -112,8 +103,6 @@ function fmt(n: number): string {
   if (n >= 1_000)     return `${(n / 1_000).toFixed(0)}K`;
   return String(Math.round(n));
 }
-
-// ─── Skeleton loader ──────────────────────────────────────────────────────────
 
 function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse bg-muted rounded ${className}`} />;
@@ -147,20 +136,17 @@ export default function Dashboard() {
   const stockAlertes = kpis?.stock.alertes ?? 0;
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl font-bold">Tableau de bord</h1>
-        <p className="text-sm text-muted-foreground">
-          DYNIC Sarl — Vue d'ensemble au {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
-        </p>
-      </div>
+    <div className="space-y-6">
+      <ContentHead
+        title="Tableau de bord"
+        subtitle={`DYNIC Sarl — Vue d'ensemble au ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}`}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {loadingKpis ? (
           Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-24 rounded-lg" />
           ))
         ) : (
           <>
@@ -221,12 +207,11 @@ export default function Dashboard() {
       </div>
 
       {/* Charts row */}
-      <div className="grid grid-cols-3 gap-4">
-        {/* CA vs Dépenses */}
-        <div className="col-span-2 bg-white rounded-xl border border-border p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 rounded-lg border bg-card p-5 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-semibold">Chiffre d'affaires vs Dépenses</h2>
+              <h3 className="font-semibold">Chiffre d'affaires vs Dépenses</h3>
               <p className="text-xs text-muted-foreground">6 derniers mois · MAD</p>
             </div>
             <button className="text-xs text-primary hover:underline" onClick={() => navigate("/kpi")}>Voir KPIs →</button>
@@ -238,31 +223,30 @@ export default function Dashboard() {
               <AreaChart data={chartData ?? []} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                 <defs>
                   <linearGradient id="gradCA" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#14b8a6" stopOpacity={0} />
+                    <stop offset="5%" stopColor={TEAL} stopOpacity={0.25} />
+                    <stop offset="95%" stopColor={TEAL} stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gradDep" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                    <stop offset="5%" stopColor={AMBER} stopOpacity={0.2} />
+                    <stop offset="95%" stopColor={AMBER} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="mois" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={v => `${(v / 1000).toFixed(0)}K`} tick={{ fontSize: 11 }} width={45} />
                 <Tooltip content={<ChartTooltip />} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
-                <Area type="monotone" dataKey="ca"       name="CA"       stroke="#14b8a6" fill="url(#gradCA)"  strokeWidth={2} />
-                <Area type="monotone" dataKey="depenses" name="Dépenses" stroke="#f59e0b" fill="url(#gradDep)" strokeWidth={2} />
+                <Area type="monotone" dataKey="ca"       name="CA"       stroke={TEAL}  fill="url(#gradCA)"  strokeWidth={2} />
+                <Area type="monotone" dataKey="depenses" name="Dépenses" stroke={AMBER} fill="url(#gradDep)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           )}
         </div>
 
-        {/* Interventions par type — Pie */}
-        <div className="bg-white rounded-xl border border-border p-5">
+        <div className="rounded-lg border bg-card p-5 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-semibold">Interventions</h2>
+              <h3 className="font-semibold">Interventions</h3>
               <p className="text-xs text-muted-foreground">Par type · cumul</p>
             </div>
             <button className="text-xs text-primary hover:underline" onClick={() => navigate("/interventions")}>Voir tout →</button>
@@ -289,7 +273,7 @@ export default function Dashboard() {
                       <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
                       <span>{t.type}</span>
                     </div>
-                    <span className="font-medium">{t.count}</span>
+                    <span className="font-medium tabular-nums">{t.count}</span>
                   </div>
                 ))}
               </div>
@@ -299,33 +283,30 @@ export default function Dashboard() {
       </div>
 
       {/* Activité récente */}
-      <div className="grid grid-cols-3 gap-4">
-        {/* Dernières factures */}
-        <div className="bg-white rounded-xl border border-border p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="rounded-lg border bg-card p-5 shadow-card">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold">Dernières factures</h2>
-            <button className="text-xs text-primary hover:underline" onClick={() => navigate("/finance/facturation")}>Voir tout →</button>
+            <h3 className="font-semibold">Documents récents</h3>
+            <button className="text-xs text-primary hover:underline" onClick={() => navigate("/finance/facturation")}>Tout voir →</button>
           </div>
           {loadingActivity ? (
             <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : !activity?.recentFactures.length ? (
             <p className="text-xs text-muted-foreground p-2">Aucune facture</p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-1">
               {activity.recentFactures.map(f => (
                 <div key={f.id}
-                  className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/30 cursor-pointer"
+                  className="flex items-center justify-between p-2 rounded-md hover:bg-muted/40 cursor-pointer"
                   onClick={() => navigate("/finance/facturation")}
                 >
-                  <div>
-                    <p className="text-xs font-medium">{f.numero}</p>
-                    <p className="text-xs text-muted-foreground">{f.client.nom}</p>
+                  <div className="min-w-0">
+                    <p className="text-xs font-mono font-semibold">{f.numero}</p>
+                    <p className="text-xs text-muted-foreground truncate">{f.client.nom}</p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs font-semibold">{Number(f.total).toLocaleString("fr-MA")} MAD</p>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${STATUT_COLORS[f.statut] ?? "bg-gray-100 text-gray-600"}`}>
-                      {STATUT_LABELS[f.statut] ?? f.statut}
-                    </span>
+                  <div className="text-right shrink-0 pl-2">
+                    <p className="text-xs font-semibold font-mono tabular-nums">{Number(f.total).toLocaleString("fr-MA")} MAD</p>
+                    <StatusBadge status={f.statut} />
                   </div>
                 </div>
               ))}
@@ -333,33 +314,31 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Alertes + Nouveaux clients */}
-        <div className="col-span-2 grid grid-cols-2 gap-4">
-          {/* Alertes */}
-          <div className="bg-white rounded-xl border border-border p-4">
-            <h2 className="font-semibold mb-3 flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4 text-amber-500" /> Alertes
-            </h2>
+        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="rounded-lg border bg-card p-4 shadow-card">
+            <h3 className="font-semibold mb-3 flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 text-warning" /> Alertes
+            </h3>
             <div className="space-y-2 text-xs">
               {loadingKpis ? (
                 <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div>
               ) : (
                 <>
                   {stockAlertes > 0 && (
-                    <div className="flex items-center gap-2 p-2 bg-red-50 rounded-lg cursor-pointer" onClick={() => navigate("/stock/produits")}>
-                      <span className="text-red-600 font-medium">{stockAlertes} articles</span>
+                    <div className="flex items-center gap-2 p-2 bg-destructive/10 rounded-md cursor-pointer" onClick={() => navigate("/stock/produits")}>
+                      <span className="text-destructive font-medium">{stockAlertes} articles</span>
                       <span className="text-muted-foreground">stock critique</span>
                     </div>
                   )}
                   {projRetard > 0 && (
-                    <div className="flex items-center gap-2 p-2 bg-amber-50 rounded-lg cursor-pointer" onClick={() => navigate("/projets")}>
-                      <span className="text-amber-700 font-medium">{projRetard} projet(s)</span>
+                    <div className="flex items-center gap-2 p-2 bg-warning/10 rounded-md cursor-pointer" onClick={() => navigate("/projets")}>
+                      <span className="text-warning font-medium">{projRetard} projet(s)</span>
                       <span className="text-muted-foreground">en retard</span>
                     </div>
                   )}
                   {(kpis?.finances?.facturesEnRetard ?? 0) > 0 && (
-                    <div className="flex items-center gap-2 p-2 bg-orange-50 rounded-lg cursor-pointer" onClick={() => navigate("/finance/facturation")}>
-                      <span className="text-orange-600 font-medium">{kpis?.finances?.facturesEnRetard} facture(s)</span>
+                    <div className="flex items-center gap-2 p-2 bg-warning/10 rounded-md cursor-pointer" onClick={() => navigate("/finance/facturation")}>
+                      <span className="text-warning font-medium">{kpis?.finances?.facturesEnRetard} facture(s)</span>
                       <span className="text-muted-foreground">en retard</span>
                     </div>
                   )}
@@ -371,10 +350,9 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Nouveaux clients */}
-          <div className="bg-white rounded-xl border border-border p-4">
+          <div className="rounded-lg border bg-card p-4 shadow-card">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold">Nouveaux clients</h2>
+              <h3 className="font-semibold">Nouveaux clients</h3>
               <button className="text-xs text-primary hover:underline" onClick={() => navigate("/vente/crm")}>CRM →</button>
             </div>
             {loadingActivity ? (
