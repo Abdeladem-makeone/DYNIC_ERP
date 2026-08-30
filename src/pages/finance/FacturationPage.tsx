@@ -559,20 +559,28 @@ export default function FacturationPage() {
         <form id="facture-form" onSubmit={handleSubmit}
           className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-3.5 items-start">
           <div className="flex flex-col gap-3.5">
+            {editingId && (
+              <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-xs text-warning">
+                Modification d'une facture existante : <strong>seuls le statut et les notes</strong> sont enregistrés.
+                Le client, l'objet, les dates et les lignes ne sont pas modifiables après émission
+                (créez un avoir ou une nouvelle facture pour corriger un montant).
+              </div>
+            )}
+
             <div className="rounded-lg border bg-card p-4 shadow-card space-y-3">
               <h3 className="text-sm font-semibold text-foreground">Informations du document</h3>
               <div className="space-y-1.5">
                 <Label htmlFor="objet">Objet *</Label>
-                <Input id="objet" value={form.objet} onChange={e => setForm(f => ({ ...f, objet: e.target.value }))} required placeholder="Objet de la facture" />
+                <Input id="objet" value={form.objet} disabled={!!editingId} onChange={e => setForm(f => ({ ...f, objet: e.target.value }))} required placeholder="Objet de la facture" />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label>Date d'émission</Label>
-                  <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+                  <Input type="date" value={form.date} disabled={!!editingId} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Date d'échéance</Label>
-                  <Input type="date" value={form.echeance} onChange={e => setForm(f => ({ ...f, echeance: e.target.value }))} />
+                  <Input type="date" value={form.echeance} disabled={!!editingId} onChange={e => setForm(f => ({ ...f, echeance: e.target.value }))} />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Statut</Label>
@@ -588,20 +596,51 @@ export default function FacturationPage() {
 
             <div className="rounded-lg border bg-card p-4 shadow-card space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Client</h3>
-              <ClientSelector
-                value={form.client}
-                onChange={nom => setForm(f => ({ ...f, client: nom }))}
-                onSelect={({ id, nom }) => setForm(f => ({ ...f, clientId: id, client: nom }))}
-              />
-              <input type="text" value={form.clientId} onChange={() => {}} required className="sr-only" tabIndex={-1} />
-              {editingId && (
-                <p className="text-xs text-muted-foreground">
-                  Les lignes d'une facture émise ne sont pas modifiables — seuls le statut et les notes sont enregistrés.
-                </p>
+              {editingId ? (
+                <p className="text-sm font-medium text-foreground">{form.client || "—"}</p>
+              ) : (
+                <>
+                  <ClientSelector
+                    value={form.client}
+                    onChange={nom => setForm(f => ({ ...f, client: nom }))}
+                    onSelect={({ id, nom }) => setForm(f => ({ ...f, clientId: id, client: nom }))}
+                  />
+                  <input type="text" value={form.clientId} onChange={() => {}} required className="sr-only" tabIndex={-1} />
+                </>
               )}
             </div>
 
-            <DocLinesEditor lignes={form.lignes} onChange={lignes => setForm(f => ({ ...f, lignes }))} />
+            {editingId ? (
+              <div className="rounded-lg border bg-card shadow-card overflow-hidden">
+                <div className="px-4 py-3 border-b">
+                  <h3 className="text-sm font-semibold text-foreground">Lignes <span className="font-normal text-muted-foreground">(lecture seule)</span></h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Désignation</th><th>Qté</th><th>PU HT</th><th>Rem.</th><th>TVA</th>
+                        <th className="text-right">Total HT</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {form.lignes.map(l => (
+                        <tr key={l.id}>
+                          <td>{l.designation}{l.description && <span className="block text-xs text-muted-foreground">{l.description}</span>}</td>
+                          <td>{l.quantite} {l.unite}</td>
+                          <td className="font-mono tabular-nums">{fmt(l.prixUnitaire)}</td>
+                          <td>{l.remise > 0 ? `-${l.remise}%` : "—"}</td>
+                          <td>{l.tva}%</td>
+                          <td className="text-right font-mono tabular-nums">{fmt(l.quantite * l.prixUnitaire * (1 - l.remise / 100))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <DocLinesEditor lignes={form.lignes} onChange={lignes => setForm(f => ({ ...f, lignes }))} />
+            )}
 
             <div className="rounded-lg border bg-card p-4 shadow-card space-y-1.5">
               <h3 className="text-sm font-semibold text-foreground">Notes / conditions de paiement</h3>

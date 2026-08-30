@@ -59,7 +59,8 @@ export const createApp = () => {
 
   app.use(cors({
     origin:      (origin, cb) => {
-      if (!origin || allowed.some(o => origin.startsWith(o))) return cb(null, true);
+      // Correspondance EXACTE — `startsWith` laissait passer http://localhost:3001.evil.com
+      if (!origin || allowed.includes(origin)) return cb(null, true);
       cb(new Error(`CORS bloqué : ${origin}`));
     },
     credentials: true,

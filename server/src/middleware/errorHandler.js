@@ -87,6 +87,7 @@ export const errorHandler = (err, req, res, _next) => {
   }
 
   const status = err.status || err.statusCode || 500;
+  const isDev  = process.env.NODE_ENV === 'development';
 
   // Log 5xx comme erreur critique (avec stack), 4xx comme warning
   if (status >= 500) {
@@ -98,8 +99,14 @@ export const errorHandler = (err, req, res, _next) => {
     logger.warn(`${req.method} ${req.path} — ${err.message}`, { status });
   }
 
+  // Ne jamais exposer le détail interne d'une 500 au client (hors dev) :
+  // fuite de chemins, requêtes SQL, structure interne.
+  const clientMessage = status >= 500 && !isDev
+    ? 'Erreur serveur interne'
+    : (err.message || 'Erreur serveur interne');
+
   res.status(status).json({
-    error: err.message || 'Erreur serveur interne',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    error: clientMessage,
+    ...(isDev && { stack: err.stack }),
   });
 };

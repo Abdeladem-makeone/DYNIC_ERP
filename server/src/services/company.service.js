@@ -41,13 +41,19 @@ const ALLOWED = [
 export const companyService = {
   async get() {
     const company = await prisma.company.findFirst();
-    return company ?? DEFAULTS;
+    if (!company) return DEFAULTS;
+    // Ne jamais renvoyer le mot de passe SMTP en clair — tous les utilisateurs
+    // authentifiés peuvent lire /api/company. On expose seulement un booléen.
+    const { smtpPass, ...safe } = company;
+    return { ...safe, smtpPassDefini: Boolean(smtpPass) };
   },
 
   async upsert(data) {
     const clean = Object.fromEntries(
       Object.entries(data).filter(([k]) => ALLOWED.includes(k))
     );
+    // GET ne renvoie plus smtpPass : un PUT sans nouvelle valeur ne doit pas l'effacer.
+    if (clean.smtpPass === '' || clean.smtpPass == null) delete clean.smtpPass;
 
     const existing = await prisma.company.findFirst();
     if (existing) {
