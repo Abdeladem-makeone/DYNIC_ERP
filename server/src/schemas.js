@@ -86,7 +86,8 @@ export const factureUpdateSchema = z.object({
 
 export const paiementSchema = z.object({
   montant:   z.union([z.number().positive('Montant doit être > 0'), z.string().regex(/^\d+(\.\d+)?$/, 'Montant invalide')]),
-  mode:      z.enum(['CASH', 'VIREMENT', 'CHEQUE', 'CARTE', 'MOBILE', 'ESPECES'], { required_error: 'Mode de paiement requis' }),
+  // Aligné sur l'enum Prisma PaiementMode.
+  mode:      z.enum(['CASH', 'VIREMENT', 'CHEQUE', 'CARTE', 'MOBILE'], { required_error: 'Mode de paiement requis' }),
   date:      z.string({ required_error: 'Date requise' }).regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
   reference: z.string().optional(),
   notes:     z.string().optional(),
@@ -95,12 +96,17 @@ export const paiementSchema = z.object({
 // ─── Dépenses ────────────────────────────────────────────────────────────────
 
 export const depenseCreateSchema = z.object({
-  libelle:     z.string().min(1, 'Libellé requis').max(300).optional(),
   montant:     z.union([z.number().positive('Montant doit être > 0'), z.string().regex(/^\d+(\.\d+)?$/, 'Montant invalide')]),
-  categorie:   z.enum(['FOURNITURES', 'TRANSPORT', 'REPAS', 'HEBERGEMENT', 'COMMUNICATION', 'FORMATION', 'MARKETING', 'MAINTENANCE', 'AUTRE']).optional(),
+  // Aligné sur l'enum Prisma DepenseCategorie.
+  categorie:   z.enum([
+    'SALAIRE', 'LOYER', 'MATERIEL', 'TRANSPORT', 'REPAS',
+    'HOTEL', 'MARKETING', 'SOUS_TRAITANCE', 'IMPOTS', 'AUTRE',
+  ]).optional(),
   date:        z.string({ required_error: 'Date requise' }).regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
   description: z.string().optional(),
   fournisseur: z.string().optional(),
+  justificatif: z.string().optional(),
   employeId:   z.string().optional(),
   projetId:    z.string().optional(),
-}).passthrough();
+});   // strip par défaut : pas de `.passthrough()` — évite d'injecter des champs
+      // inconnus (ex: `libelle`) directement dans Prisma.

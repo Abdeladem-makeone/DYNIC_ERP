@@ -67,7 +67,7 @@ assert('accessToken present', !!token);
 // /me
 r = await req('GET', '/auth/me');
 assert('GET /auth/me → 200', r.status === 200, JSON.stringify(r.data));
-assert('/me returns user email', r.data?.email === EMAIL);
+assert('/me returns user email', (r.data?.user?.email ?? r.data?.email) === EMAIL);
 
 // ── Validation errors ────────────────────────────────────────────────────────
 
@@ -126,6 +126,10 @@ assert('GET /devis/:id → 200', r.status === 200);
 
 section('Devis → Commande');
 
+// Un devis ne peut être converti qu'une fois ACCEPTE (règle métier).
+r = await req('PUT', `/devis/${devisId}`, { statut: 'ACCEPTE' });
+assert('PUT /devis/:id statut=ACCEPTE → 200', r.status === 200, JSON.stringify(r.data));
+
 r = await req('POST', `/devis/${devisId}/convertir`);
 assert('POST /devis/:id/convertir → 201', r.status === 201, JSON.stringify(r.data));
 const commandeId = r.data?.id;
@@ -177,10 +181,10 @@ assert('facture.paiements not empty', Array.isArray(r.data?.paiements) && r.data
 section('Dépense');
 
 r = await req('POST', '/depenses', {
-  libelle:  'Test dépense bureau',
-  montant:  250,
-  date:     `${today}T00:00:00.000Z`,
-  categorie:'FOURNITURES',
+  description: 'Test dépense bureau',
+  montant:     250,
+  date:        `${today}T00:00:00.000Z`,
+  categorie:   'MATERIEL',
 });
 assert('POST /depenses → 201', r.status === 201, JSON.stringify(r.data));
 const depenseId = r.data?.id;

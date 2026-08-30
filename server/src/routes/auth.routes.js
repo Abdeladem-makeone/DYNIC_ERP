@@ -5,14 +5,17 @@ import { rateLimit }       from '../middleware/rateLimit.js';
 
 const router = Router();
 
-// Anti brute-force sur le login : 10 tentatives / 15 min / IP.
+// Anti brute-force ciblé compte : 20 tentatives / 15 min par (IP + email).
+// Clé sur l'email → un bureau derrière une seule IP publique n'est pas bloqué
+// collectivement ; c'est le forçage d'UN compte qui est limité.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60_000,
-  max: 10,
-  message: 'Trop de tentatives de connexion. Réessayez dans quelques minutes.',
+  max: 20,
+  message: 'Trop de tentatives de connexion pour ce compte. Réessayez dans quelques minutes.',
+  keyGenerator: (req) => `${req.ip}:${String(req.body?.email || '').toLowerCase()}`,
 });
 // Refresh : plus permissif (token expire toutes les 15 min, plusieurs onglets).
-const refreshLimiter = rateLimit({ windowMs: 15 * 60_000, max: 120 });
+const refreshLimiter = rateLimit({ windowMs: 15 * 60_000, max: 240 });
 
 // GET  /api/auth/roles  (public — pour le formulaire d'inscription)
 router.get('/roles', authController.roles);

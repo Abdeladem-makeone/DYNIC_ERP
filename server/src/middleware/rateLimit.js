@@ -20,6 +20,9 @@ export const rateLimit = ({
   keyGenerator = (req) => req.ip,
 } = {}) => {
   return (req, res, next) => {
+    // Désactivé en test : les suites se connectent en boucle.
+    if (process.env.NODE_ENV === 'test') return next();
+
     const now = Date.now();
     const key = `${req.baseUrl}${req.path}:${keyGenerator(req)}`;
 

@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
 
 const ACCESS_SECRET  = process.env.JWT_SECRET;
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
@@ -21,8 +22,10 @@ if (ACCESS_SECRET === REFRESH_SECRET) {
 export const signAccess = (payload) =>
   jwt.sign(payload, ACCESS_SECRET, { expiresIn: '15m' });
 
+// `jti` aléatoire : deux refresh tokens émis dans la même seconde pour le même
+// utilisateur ne sont plus identiques → plus de collision sur Session.token (@unique).
 export const signRefresh = (payload) =>
-  jwt.sign(payload, REFRESH_SECRET, { expiresIn: '7d' });
+  jwt.sign({ ...payload, jti: randomUUID() }, REFRESH_SECRET, { expiresIn: '7d' });
 
 export const verifyAccess = (token) =>
   jwt.verify(token, ACCESS_SECRET);
