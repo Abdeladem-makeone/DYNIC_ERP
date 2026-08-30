@@ -1,0 +1,55 @@
+import { facturesService } from '../services/factures.service.js';
+
+export const facturesController = {
+
+  async index(req, res, next) {
+    try {
+      const { statut, clientId, page, limit } = req.query;
+      res.json(await facturesService.findAll({
+        statut, clientId,
+        page:  parseInt(page)  || 1,
+        limit: parseInt(limit) || 20,
+      }));
+    } catch (e) { next(e); }
+  },
+
+  async show(req, res, next) {
+    try {
+      res.json(await facturesService.findOne(req.params.id));
+    } catch (e) { next(e); }
+  },
+
+  async create(req, res, next) {
+    try {
+      res.status(201).json(await facturesService.create(req.body));
+    } catch (e) { next(e); }
+  },
+
+  async addPaiement(req, res, next) {
+    try {
+      res.status(201).json(
+        await facturesService.addPaiement(req.params.id, req.body)
+      );
+    } catch (e) { next(e); }
+  },
+
+  async update(req, res, next) {
+    try {
+      res.json(await facturesService.update(req.params.id, req.body));
+    } catch (e) { next(e); }
+  },
+
+  async deletePaiement(req, res, next) {
+    try {
+      await facturesService.deletePaiement(req.params.paiementId);
+      res.status(204).end();
+    } catch (e) { next(e); }
+  },
+
+  async remove(req, res, next) {
+    try {
+      await facturesService.remove(req.params.id);
+      res.status(204).end();
+    } catch (e) { next(e); }
+  },
+};

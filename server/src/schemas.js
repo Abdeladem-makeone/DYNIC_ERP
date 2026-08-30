@@ -1,0 +1,106 @@
+import { z } from 'zod';
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide (YYYY-MM-DD attendu)').optional();
+const positiveDecimal = z.union([z.number().positive(), z.string().regex(/^\d+(\.\d+)?$/)]);
+
+const ligneSchema = z.object({
+  ordre:        z.number().int().min(0).optional(),
+  designation:  z.string().min(1, 'Désignation requise'),
+  description:  z.string().optional(),
+  quantite:     z.union([z.number().positive('Quantité doit être > 0'), z.string()]),
+  unite:        z.string().optional().default('pcs'),
+  prixUnitaire: z.preprocess(
+    (v) => typeof v === 'string' ? parseFloat(v) : v,
+    z.number().positive('Prix unitaire doit être > 0')
+  ),
+  remise:       z.union([z.number().min(0).max(100), z.string()]).optional().default(0),
+  tva:          z.union([z.number().min(0).max(100), z.string()]).optional().default(20),
+}).passthrough();
+
+// ─── Clients ─────────────────────────────────────────────────────────────────
+
+export const clientCreateSchema = z.object({
+  nom:       z.string().min(1, 'Le nom est requis').max(200),
+  type:      z.enum(['PARTICULIER', 'ENTREPRISE', 'PROFESSION_LIBERALE']).optional(),
+  email:     z.string().email('Email invalide').optional().or(z.literal('')).optional(),
+  telephone: z.string().optional(),
+  adresse:   z.string().optional(),
+  ville:     z.string().optional(),
+  pays:      z.string().optional().default('Maroc'),
+  ice:       z.string().optional(),
+  notes:     z.string().optional(),
+}).passthrough();
+
+export const clientUpdateSchema = clientCreateSchema.partial();
+
+// ─── Devis ───────────────────────────────────────────────────────────────────
+
+export const devisCreateSchema = z.object({
+  clientId: z.string().min(1, 'Client requis'),
+  objet:    z.string().max(500).optional(),
+  date:     dateStr,
+  validite: dateStr,
+  statut:   z.enum(['BROUILLON', 'ENVOYE', 'ACCEPTE', 'REFUSE', 'EXPIRE']).optional(),
+  notes:    z.string().optional(),
+  lignes:   z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
+}).passthrough();
+
+export const devisUpdateSchema = devisCreateSchema.partial();
+
+// ─── Commandes ───────────────────────────────────────────────────────────────
+
+export const commandeCreateSchema = z.object({
+  clientId:  z.string().min(1, 'Client requis'),
+  objet:     z.string().max(500).optional(),
+  date:      dateStr,
+  livraison: dateStr,
+  statut:    z.enum(['EN_ATTENTE', 'CONFIRMEE', 'EN_COURS', 'LIVREE', 'ANNULEE']).optional(),
+  notes:     z.string().optional(),
+  lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
+}).passthrough();
+
+export const commandeUpdateSchema = commandeCreateSchema.partial();
+
+// ─── Factures ────────────────────────────────────────────────────────────────
+
+export const factureCreateSchema = z.object({
+  clientId:  z.string().min(1, 'Client requis'),
+  objet:     z.string().max(500).optional(),
+  date:      dateStr,
+  echeance:  dateStr,
+  statut:    z.enum(['BROUILLON', 'ENVOYEE', 'EN_ATTENTE', 'PARTIELLEMENT_PAYEE', 'PAYEE', 'EN_RETARD', 'ANNULEE']).optional(),
+  notes:     z.string().optional(),
+  lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
+}).passthrough();
+
+export const factureUpdateSchema = z.object({
+  statut: z.enum(['BROUILLON', 'ENVOYEE', 'EN_ATTENTE', 'PARTIELLEMENT_PAYEE', 'PAYEE', 'EN_RETARD', 'ANNULEE']).optional(),
+  notes:  z.string().optional(),
+  objet:  z.string().optional(),
+  echeance: dateStr,
+}).partial().passthrough();
+
+// ─── Paiements ───────────────────────────────────────────────────────────────
+
+export const paiementSchema = z.object({
+  montant:   z.union([z.number().positive('Montant doit être > 0'), z.string().regex(/^\d+(\.\d+)?$/, 'Montant invalide')]),
+  mode:      z.enum(['CASH', 'VIREMENT', 'CHEQUE', 'CARTE', 'MOBILE', 'ESPECES'], { required_error: 'Mode de paiement requis' }),
+  date:      z.string({ required_error: 'Date requise' }).regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
+  reference: z.string().optional(),
+  notes:     z.string().optional(),
+}).passthrough();
+
+// ─── Dépenses ────────────────────────────────────────────────────────────────
+
+export const depenseCreateSchema = z.object({
+  libelle:     z.string().min(1, 'Libellé requis').max(300).optional(),
+  montant:     z.union([z.number().positive('Montant doit être > 0'), z.string().regex(/^\d+(\.\d+)?$/, 'Montant invalide')]),
+  categorie:   z.enum(['FOURNITURES', 'TRANSPORT', 'REPAS', 'HEBERGEMENT', 'COMMUNICATION', 'FORMATION', 'MARKETING', 'MAINTENANCE', 'AUTRE']).optional(),
+  date:        z.string({ required_error: 'Date requise' }).regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
+  description: z.string().optional(),
+  fournisseur: z.string().optional(),
+  employeId:   z.string().optional(),
+  projetId:    z.string().optional(),
+}).passthrough();
