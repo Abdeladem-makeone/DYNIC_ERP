@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Printer, Download } from "lucide-react";
 import { apiGet } from "@/lib/api";
@@ -278,6 +278,9 @@ export function DocumentA4({
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-5xl max-h-[95vh] overflow-y-auto p-0">
+        <DialogTitle className="sr-only">
+          Aperçu {header.typeLabel ?? TYPE_LABEL[header.type]} {header.numero}
+        </DialogTitle>
         <div className="sticky top-0 z-10 flex items-center gap-2 px-4 py-2.5 bg-card border-b">
           <Button size="sm" variant="outline" className="gap-1.5" onClick={onClose}>
             <ArrowLeft size={14} /> Fermer

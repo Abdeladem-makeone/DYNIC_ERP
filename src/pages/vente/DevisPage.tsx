@@ -336,7 +336,6 @@ export default function DevisPage() {
     return true;
   });
 
-  const totals = calcDoc(lignes);
   const apercuRef = editingId ? devis.find(d => d.id === editingId)?.numero ?? "DEV-XXX" : "DEV-NOUVEAU";
 
   // ── Vue formulaire ────────────────────────────────────────────────────────────

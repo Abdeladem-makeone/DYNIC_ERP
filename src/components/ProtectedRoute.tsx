@@ -31,7 +31,7 @@ export function ProtectedRoute({ children, module, level = 'read' }: Props) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (module && !useAuthCheck(user, module, level)) {
+  if (module && !hasModuleAccess(user, module, level)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -47,8 +47,8 @@ export function ProtectedRoute({ children, module, level = 'read' }: Props) {
   return <>{children}</>;
 }
 
-// Helper inline (évite d'appeler useAuth deux fois)
-function useAuthCheck(
+// Fonction pure (pas un hook) — vérifie le niveau de permission sur un module.
+function hasModuleAccess(
   user: NonNullable<ReturnType<typeof useAuth>['user']>,
   module: string,
   level: string,
