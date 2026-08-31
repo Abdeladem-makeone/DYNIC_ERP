@@ -33,6 +33,10 @@ function mapPrismaError(err) {
   if (err.code === 'P2011') {
     return { status: 400, msg: 'Un champ obligatoire est manquant.' };
   }
+  // P2034 — conflit d'écriture / deadlock (transactions concurrentes)
+  if (err.code === 'P2034') {
+    return { status: 409, msg: 'Conflit d\'écriture — une autre opération a modifié ces données. Réessayez.' };
+  }
   // P2000 — valeur trop longue
   if (err.code === 'P2000') {
     return { status: 400, msg: 'Une valeur saisie est trop longue pour ce champ.' };

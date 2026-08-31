@@ -71,6 +71,10 @@ export const commandesService = {
   },
 
   async create({ lignes = [], ...data }) {
+    if (data.clientId) {
+      const c = await prisma.client.findUnique({ where: { id: data.clientId }, select: { id: true } });
+      if (!c) throw Object.assign(new Error('Client introuvable. Sélectionnez un client valide.'), { status: 404 });
+    }
     return prisma.$transaction(async (tx) => {
       const { lignesCalc, sousTotal, montantTva, total } = calcTotaux(lignes);
       const parseDate    = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;

@@ -53,6 +53,12 @@ export const devisService = {
   },
 
   async create({ lignes = [], ...data }) {
+    // Valider le client hors transaction → 404 déterministe (pas de 500 sur FK
+    // sous charge concurrente).
+    if (data.clientId) {
+      const c = await prisma.client.findUnique({ where: { id: data.clientId }, select: { id: true } });
+      if (!c) throw Object.assign(new Error('Client introuvable. Sélectionnez un client valide.'), { status: 404 });
+    }
     return prisma.$transaction(async (tx) => {
       const remiseGlobal = Number(data.remiseGlobal) || 0;
       const { lignesCalc, sousTotal, montantTva, total } =
