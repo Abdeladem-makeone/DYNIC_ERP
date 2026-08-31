@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { facturesController } from '../controllers/factures.controller.js';
+import { avoirsController }   from '../controllers/avoirs.controller.js';
 import { pdfController }      from '../controllers/pdf.controller.js';
 import { verifyJWT }           from '../middleware/verifyJWT.js';
 import { checkRole }           from '../middleware/checkRole.js';
 import { validate }            from '../middleware/validate.js';
-import { factureCreateSchema, factureUpdateSchema, paiementSchema } from '../schemas.js';
+import { factureCreateSchema, factureUpdateSchema, paiementSchema, avoirFromFactureSchema } from '../schemas.js';
 
 const router = Router();
 
@@ -20,6 +21,9 @@ router.post('/:id/paiements', checkRole('finance', 'write'), validate(paiementSc
 
 // DELETE /api/factures/:id/paiements/:paiementId — supprimer un paiement
 router.delete('/:id/paiements/:paiementId', checkRole('finance', 'write'), facturesController.deletePaiement);
+
+// POST /api/factures/:id/avoir — émettre un avoir depuis la facture (M2, LOG-4)
+router.post('/:id/avoir', checkRole('finance', 'write'), validate(avoirFromFactureSchema), avoirsController.createFromFacture);
 
 // DELETE /api/factures/:id — supprimer une facture (sans paiements)
 router.delete('/:id', checkRole('finance', 'write'), facturesController.remove);

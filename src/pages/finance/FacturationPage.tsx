@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { apiGet, apiFetch } from "@/lib/api";
 import {
   CreditCard, CheckCircle, AlertCircle, Clock, Plus, Eye,
-  Pencil, Banknote, ChevronDown, ChevronUp, ArrowLeft, Download, FileDown, Trash2, Check,
+  Pencil, Banknote, ChevronDown, ChevronUp, ArrowLeft, Download, FileDown, Trash2, Check, FileMinus,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -384,6 +384,20 @@ export default function FacturationPage() {
   const location = useLocation();
   const fromCmd = location.state as { fromCommande?: string; client?: string; clientId?: string; objet?: string; lignes?: Ligne[]; montantTTC?: number } | null;
   const queryClient = useQueryClient();
+
+  const emettreAvoir = async (id: string, numero: string) => {
+    const motif = window.prompt(`Émettre un avoir total pour la facture ${numero} ?\n\nMotif (facultatif) :`, "");
+    if (motif === null) return;
+    const res = await apiFetch(`/api/factures/${id}/avoir`, {
+      method: "POST",
+      body: JSON.stringify(motif ? { motif } : {}),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) { toast.error(body.error ?? "Impossible d'émettre l'avoir"); return; }
+    toast.success(`Avoir ${body.numero} émis — stock restitué, dû imputé`);
+    queryClient.invalidateQueries({ queryKey: ["factures"] });
+    queryClient.invalidateQueries({ queryKey: ["avoirs"] });
+  };
 
   const deleteFac = async (id: string, numero: string) => {
     if (!confirm(`Supprimer la facture ${numero} définitivement ?`)) return;
@@ -765,6 +779,11 @@ export default function FacturationPage() {
                         <button onClick={() => openEdit(f)} className="p-1.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors" title="Modifier">
                           <Pencil size={14} />
                         </button>
+                        {f.statut !== "BROUILLON" && f.statut !== "ANNULEE" && (
+                          <button onClick={() => emettreAvoir(f.id, f.numero)} className="p-1.5 rounded hover:bg-warning/10 text-muted-foreground hover:text-warning transition-colors" title="Émettre un avoir">
+                            <FileMinus size={14} />
+                          </button>
+                        )}
                         {f.statut !== "PAYEE" && f.statut !== "PARTIELLEMENT_PAYEE" && (
                           <button onClick={() => deleteFac(f.id, f.numero)} className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors" title="Supprimer">
                             <Trash2 size={14} />

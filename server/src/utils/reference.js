@@ -8,6 +8,7 @@ const DOC_PREFIX = {
   DEVIS:    'DEV',
   COMMANDE: 'CMD',
   FACTURE:  'FAC',
+  AVOIR:    'AVR',
   ACHAT:    'BC',
 };
 

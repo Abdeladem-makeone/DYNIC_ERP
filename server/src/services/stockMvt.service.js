@@ -250,6 +250,70 @@ export async function annulerVenteFacture(tx, facture) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
+// STOCK ⇄ AVOIRS (Phase 5 — M2, LOG-4)
+// ═════════════════════════════════════════════════════════════════════════════
+// Un avoir émis remet en stock les quantités reprises au client (ENTREE de
+// compensation). Idempotent via `Avoir.stockRestitue`.
+
+/**
+ * Réintègre en stock les lignes suivies d'un avoir (émission de l'avoir).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ id, numero, stockRestitue, lignes: {produitId, quantite}[] }} avoir
+ */
+export async function restituerStockAvoir(tx, avoir) {
+  if (avoir.stockRestitue) return { restitue: false, raison: 'déjà restitué' };
+
+  for (const l of avoir.lignes) {
+    const prod = await ligneStockable(tx, l.produitId);
+    if (!prod?.suivi) continue;
+    const stock = await stockPrincipal(tx, l.produitId);
+    await tx.stock.update({ where: { id: stock.id }, data: { quantite: { increment: Number(l.quantite) } } });
+    await tx.mouvementStock.create({
+      data: {
+        stockId:   stock.id,
+        produitId: l.produitId,
+        type:      'ENTREE',
+        quantite:  Number(l.quantite),
+        motif:     `Avoir — ${avoir.numero}`,
+        reference: avoir.numero,
+      },
+    });
+  }
+
+  await tx.avoir.update({ where: { id: avoir.id }, data: { stockRestitue: true } });
+  return { restitue: true };
+}
+
+/**
+ * Reprend le stock réintégré par un avoir (annulation de l'avoir).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ id, numero, stockRestitue, lignes: {produitId, quantite}[] }} avoir
+ */
+export async function reprendreStockAvoir(tx, avoir) {
+  if (!avoir.stockRestitue) return { repris: false };
+
+  for (const l of avoir.lignes) {
+    const prod = await ligneStockable(tx, l.produitId);
+    if (!prod?.suivi) continue;
+    const stock = await stockPrincipal(tx, l.produitId);
+    await tx.stock.update({ where: { id: stock.id }, data: { quantite: { decrement: Number(l.quantite) } } });
+    await tx.mouvementStock.create({
+      data: {
+        stockId:   stock.id,
+        produitId: l.produitId,
+        type:      'SORTIE',
+        quantite:  Number(l.quantite),
+        motif:     `Annulation avoir — ${avoir.numero}`,
+        reference: avoir.numero,
+      },
+    });
+  }
+
+  await tx.avoir.update({ where: { id: avoir.id }, data: { stockRestitue: false } });
+  return { repris: true };
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 // OPÉRATIONS PUBLIQUES
 // ═════════════════════════════════════════════════════════════════════════════
 

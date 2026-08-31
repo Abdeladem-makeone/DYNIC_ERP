@@ -10,7 +10,7 @@ import { Ligne, ligneHT, calcDoc, fmt, montantEnLettres } from "@/data/catalogue
  * Rendu écran + impression via fenêtre autonome — une seule source de balisage.
  */
 
-export type A4Type = "devis" | "commande" | "facture" | "achat";
+export type A4Type = "devis" | "commande" | "facture" | "achat" | "avoir";
 
 export interface A4Party {
   nom: string;
@@ -47,6 +47,7 @@ const TYPE_LABEL: Record<A4Type, string> = {
   commande: "Confirmation de commande",
   facture: "Facture",
   achat: "Bon de commande",
+  avoir: "Avoir",
 };
 
 const fmtDate = (d?: string | null) => {
@@ -129,6 +130,7 @@ function buildInnerHtml(
   const isAchat = header.type === "achat";
   const isFacture = header.type === "facture";
   const isDevis = header.type === "devis";
+  const isAvoir = header.type === "avoir";
   const statut = (header.statut ?? "").toUpperCase();
   const watermark = statut === "BROUILLON" ? "Brouillon" : /ANNUL/.test(statut) ? "Annulé" : "";
   const partyTitle = isAchat ? "Fournisseur" : mode === "fournisseur" ? "Fournisseur" : "Client";
@@ -209,6 +211,7 @@ function buildInnerHtml(
       ${isDevis ? `<div style="margin-top:2mm;font-style:italic">Devis valable 30 jours.</div>` : ""}
       ${isFacture ? `<div style="margin-top:2mm;font-style:italic">Règlement par virement bancaire.${header.echeance ? ` Échéance le ${esc(fmtDate(header.echeance))}.` : ""}</div>` : ""}
       ${isAchat ? `<div style="margin-top:2mm;font-style:italic">Merci de nous livrer les articles ci-dessus dans les délais convenus.</div>` : ""}
+      ${isAvoir ? `<div style="margin-top:2mm;font-style:italic">Avoir porté au crédit du client${header.reference ? `, imputé sur la facture ${esc(header.reference)}` : ""}.</div>` : ""}
     </div>
     <div class="totals">
       <div class="row"><span>Sous-total HT</span><span>${fmt(t.sousTotal)}</span></div>

@@ -29,6 +29,8 @@ const STATUS_META: Record<string, { label: string; tone: Tone }> = {
   PARTIELLEMENT_PAYEE:  { label: "Partiel",    tone: "partial" },
   PAYEE:                { label: "Payée",      tone: "paid" },
   EN_RETARD:            { label: "En retard",  tone: "canceled" },
+  // Avoir
+  EMIS:                 { label: "Émis",       tone: "accepted" },
   // Achat
   COMMANDE:             { label: "Commandé",   tone: "sent" },
   PARTIELLEMENT_RECU:   { label: "Partiel reçu", tone: "partial" },

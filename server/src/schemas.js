@@ -89,6 +89,30 @@ export const factureUpdateSchema = z.object({
   echeance: dateStr,
 }).partial().passthrough();
 
+// ─── Avoirs / notes de crédit (M2, LOG-4) ────────────────────────────────────
+
+export const avoirCreateSchema = z.object({
+  clientId:  z.string().min(1, 'Client requis'),
+  factureId: z.string().optional(),
+  motif:     z.string().max(500).optional(),
+  date:      dateStr,
+  notes:     z.string().optional(),
+  lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
+}).passthrough();
+
+export const avoirFromFactureSchema = z.object({
+  motif:  z.string().max(500).optional(),
+  date:   dateStr,
+  notes:  z.string().optional(),
+  lignes: z.array(ligneSchema).optional(),
+}).passthrough();
+
+export const avoirUpdateSchema = z.object({
+  statut: z.enum(['BROUILLON', 'EMIS', 'ANNULE']).optional(),
+  motif:  z.string().max(500).optional(),
+  notes:  z.string().optional(),
+}).passthrough();
+
 // ─── Paiements ───────────────────────────────────────────────────────────────
 
 export const paiementSchema = z.object({

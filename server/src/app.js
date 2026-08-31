@@ -26,6 +26,7 @@ import employesRoutes      from './routes/employes.routes.js';
 import interventionsRoutes from './routes/interventions.routes.js';
 import devisRoutes         from './routes/devis.routes.js';
 import commandesRoutes     from './routes/commandes.routes.js';
+import avoirsRoutes         from './routes/avoirs.routes.js';
 import depensesRoutes      from './routes/depenses.routes.js';
 import tresorerieRoutes    from './routes/tresorerie.routes.js';
 import paiementsRoutes     from './routes/paiements.routes.js';
@@ -94,6 +95,7 @@ export const createApp = () => {
   app.use('/api/interventions', interventionsRoutes);
   app.use('/api/devis',        devisRoutes);
   app.use('/api/commandes',    commandesRoutes);
+  app.use('/api/avoirs',       avoirsRoutes);
   app.use('/api/depenses',     depensesRoutes);
   app.use('/api/tresorerie',   tresorerieRoutes);
   app.use('/api/paiements',    paiementsRoutes);

@@ -23,6 +23,7 @@ import DevisPage from "./pages/vente/DevisPage";
 import CommandesPage from "./pages/vente/CommandesPage";
 import ComptabilitePage from "./pages/finance/ComptabilitePage";
 import FacturationPage from "./pages/finance/FacturationPage";
+import AvoirsPage from "./pages/finance/AvoirsPage";
 import FraisPage from "./pages/finance/FraisPage";
 import DocumentsPage from "./pages/finance/DocumentsPage";
 import FabricationPage from "./pages/production/FabricationPage";
@@ -145,6 +146,7 @@ const App = () => (
 
           {/* ── Finance ── */}
           <Route path="/finance/facturation"  element={<Wrap><FacturationPage /></Wrap>} />
+          <Route path="/finance/avoirs"       element={<Wrap><AvoirsPage /></Wrap>} />
           <Route path="/finance/paiements"    element={<Wrap><PaiementsPage /></Wrap>} />
           <Route path="/finance/frais"        element={<Wrap><FraisPage /></Wrap>} />
           <Route path="/finance/tresorerie"   element={<Wrap><TresoreriePage /></Wrap>} />

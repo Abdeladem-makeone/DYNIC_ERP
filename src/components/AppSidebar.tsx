@@ -47,6 +47,7 @@ const ALL_GROUPS: NavGroup[] = [
     color: "text-emerald-500", bgColor: "bg-emerald-500/10",
     items: [
       { title: "Factures",     path: "/finance/facturation",  icon: Receipt },
+      { title: "Avoirs",       path: "/finance/avoirs",       icon: TrendingDown },
       { title: "Paiements",    path: "/finance/paiements",    icon: Banknote },
       { title: "Dépenses",     path: "/finance/frais",        icon: Wallet },
       { title: "Trésorerie",   path: "/finance/tresorerie",   icon: PiggyBank },
