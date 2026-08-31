@@ -35,8 +35,10 @@ interface DevisAPI {
   statut: string;
   total: number;
   notes: string | null;
+  remiseGlobal?: number | string | null;
   lignes?: LigneAPI[];
   commandeId?: string | null;
+  commandes?: { id: string; numero: string }[];
 }
 
 interface LigneAPI {
@@ -187,7 +189,9 @@ export default function DevisPage() {
   const [validite, setValidite] = useState(inDays(30));
   const [statut, setStatut] = useState("Brouillon");
   const [notes, setNotes] = useState("");
+  const [remiseGlobal, setRemiseGlobal] = useState(0);
   const [lignes, setLignes] = useState<Ligne[]>([newLigne("Service")]);
+  const [devisLocked, setDevisLocked] = useState<{ numero: string } | null>(null);
 
   useEffect(() => {
     const p = searchParams;
@@ -271,8 +275,9 @@ export default function DevisPage() {
 
   const resetForm = () => {
     setClientNom(""); setClientId(""); setObjet(""); setDate(today());
-    setValidite(inDays(30)); setStatut("Brouillon"); setNotes("");
+    setValidite(inDays(30)); setStatut("Brouillon"); setNotes(""); setRemiseGlobal(0);
     setLignes([newLigne("Service")]);
+    setDevisLocked(null);
   };
 
   const openCreate = () => { resetForm(); setEditingId(null); setView("form"); };
@@ -286,10 +291,15 @@ export default function DevisPage() {
     setValidite(d.validite?.slice(0, 10) ?? inDays(30));
     setStatut(statutLabel(d.statut));
     setNotes(d.notes ?? "");
+    setRemiseGlobal(Number(d.remiseGlobal) || 0);
     setLignes([newLigne("Service")]);
+    setDevisLocked(null);
     setView("form");
     apiGet<DevisAPI>(`/api/devis/${d.id}`).then(full => {
       if (full.lignes?.length) setLignes(full.lignes.map(apiLigneToLigne));
+      setRemiseGlobal(Number(full.remiseGlobal) || 0);
+      // LOG-5 — un devis converti en commande n'est plus modifiable (hors notes).
+      if (full.commandes?.length) setDevisLocked({ numero: full.commandes[0].numero });
     });
   };
 
@@ -307,6 +317,11 @@ export default function DevisPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // LOG-5 — devis converti : seules les notes sont enregistrées.
+    if (editingId && devisLocked) {
+      updateMut.mutate({ id: editingId, body: { notes } });
+      return;
+    }
     if (!clientId) { toast.error("Sélectionnez un client"); return; }
     if (lignes.length === 0) { toast.error("Ajoutez au moins une ligne"); return; }
     for (const l of lignes) {
@@ -321,6 +336,7 @@ export default function DevisPage() {
       validite: isoDate(validite),
       statut: STATUT_TO_DB[statut] ?? "BROUILLON",
       notes,
+      remiseGlobal: remiseGlobal || 0,
       lignes: lignes.map(ligneToApi),
     };
     if (editingId) updateMut.mutate({ id: editingId, body });
@@ -356,7 +372,7 @@ export default function DevisPage() {
             <Eye size={15} /> Aperçu
           </Button>
           <Button type="submit" form="devis-form" className="gap-1.5"
-            disabled={!isFormValid || createMut.isPending || updateMut.isPending}>
+            disabled={(!devisLocked && !isFormValid) || createMut.isPending || updateMut.isPending}>
             <Check size={15} /> Enregistrer
           </Button>
         </ContentHead>
@@ -365,25 +381,32 @@ export default function DevisPage() {
           className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-3.5 items-start">
           {/* Colonne gauche */}
           <div className="flex flex-col gap-3.5">
+            {devisLocked && (
+              <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-xs text-warning">
+                Ce devis a été converti en commande <strong>{devisLocked.numero}</strong> —
+                seules les <strong>notes</strong> restent modifiables. Modifiez la commande pour changer les lignes ou les montants.
+              </div>
+            )}
+
             <div className="rounded-lg border bg-card p-4 shadow-card space-y-3">
               <h3 className="text-sm font-semibold text-foreground">Informations du document</h3>
               <div className="space-y-1.5">
                 <Label>Objet du devis *</Label>
-                <Input value={objet} onChange={e => setObjet(e.target.value)} required
+                <Input value={objet} disabled={!!devisLocked} onChange={e => setObjet(e.target.value)} required
                   placeholder="ex: Campagne affichage urbain Q2 2026" />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label>Date d'émission *</Label>
-                  <Input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+                  <Input type="date" value={date} disabled={!!devisLocked} onChange={e => setDate(e.target.value)} required />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Valide jusqu'au *</Label>
-                  <Input type="date" value={validite} onChange={e => setValidite(e.target.value)} required />
+                  <Input type="date" value={validite} disabled={!!devisLocked} onChange={e => setValidite(e.target.value)} required />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Statut</Label>
-                  <Select value={statut} onValueChange={setStatut}>
+                  <Select value={statut} onValueChange={setStatut} disabled={!!devisLocked}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>{STATUTS_DISPLAY.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                   </Select>
@@ -393,21 +416,63 @@ export default function DevisPage() {
 
             <div className="rounded-lg border bg-card p-4 shadow-card space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Client</h3>
-              <ClientSelector value={clientNom} onChange={setClientNom} onSelect={c => setClientId(c.id)} />
-              <input type="text" value={clientId} onChange={() => {}} required className="sr-only" tabIndex={-1} />
+              {devisLocked ? (
+                <p className="text-sm font-medium text-foreground">{clientNom || "—"}</p>
+              ) : (
+                <>
+                  <ClientSelector value={clientNom} onChange={setClientNom} onSelect={c => setClientId(c.id)} />
+                  <input type="text" value={clientId} onChange={() => {}} required className="sr-only" tabIndex={-1} />
+                </>
+              )}
             </div>
 
-            <DocLinesEditor lignes={lignes} onChange={setLignes} />
+            {devisLocked ? (
+              <div className="rounded-lg border bg-card shadow-card overflow-hidden">
+                <div className="px-4 py-3 border-b">
+                  <h3 className="text-sm font-semibold text-foreground">Lignes <span className="font-normal text-muted-foreground">(lecture seule)</span></h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr><th>Désignation</th><th>Qté</th><th>PU HT</th><th>Rem.</th><th>TVA</th><th className="text-right">Total HT</th></tr>
+                    </thead>
+                    <tbody>
+                      {lignes.map(l => (
+                        <tr key={l.id}>
+                          <td>{l.designation}</td>
+                          <td>{l.quantite} {l.unite}</td>
+                          <td className="font-mono tabular-nums">{fmt(l.prixUnitaire)}</td>
+                          <td>{l.remise > 0 ? `-${l.remise}%` : "—"}</td>
+                          <td>{l.tva}%</td>
+                          <td className="text-right font-mono tabular-nums">{fmt(ligneHT(l))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <DocLinesEditor lignes={lignes} onChange={setLignes} />
+            )}
 
-            <div className="rounded-lg border bg-card p-4 shadow-card space-y-1.5">
-              <h3 className="text-sm font-semibold text-foreground">Conditions & notes</h3>
+            <div className="rounded-lg border bg-card p-4 shadow-card space-y-3">
+              <h3 className="text-sm font-semibold text-foreground">Remise globale, conditions & notes</h3>
+              {!devisLocked && (
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Remise globale (%)</Label>
+                    <Input type="number" min="0" max="100" step="0.5" value={remiseGlobal}
+                      onChange={e => setRemiseGlobal(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))} />
+                  </div>
+                </div>
+              )}
               <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
                 placeholder="Délai de réalisation, conditions de paiement…" />
             </div>
 
             <div className="flex justify-between items-center">
               <Button type="button" variant="outline" onClick={goList}>Annuler</Button>
-              <Button type="submit" disabled={!isFormValid || createMut.isPending || updateMut.isPending}>
+              <Button type="submit" disabled={(!devisLocked && !isFormValid) || createMut.isPending || updateMut.isPending}>
                 {editingId ? "Enregistrer les modifications" : "Enregistrer le devis"}
               </Button>
             </div>
@@ -415,12 +480,12 @@ export default function DevisPage() {
 
           {/* Colonne droite */}
           <div className="lg:sticky lg:top-4">
-            <DocTotalsPanel lignes={lignes} />
+            <DocTotalsPanel lignes={lignes} remiseGlobalPct={remiseGlobal} />
           </div>
         </form>
 
         <DocumentA4 open={apercu} onClose={() => setApercu(false)}
-          header={{ type: "devis", numero: apercuRef, date, statut: STATUT_TO_DB[statut], notes }}
+          header={{ type: "devis", numero: apercuRef, date, statut: STATUT_TO_DB[statut], notes, remiseGlobalPct: remiseGlobal }}
           party={{ nom: clientNom }} lignes={lignes} />
       </div>
     );
@@ -432,7 +497,7 @@ export default function DevisPage() {
     const d = detailRes ?? devis.find(x => x.id === detailId);
     if (detailLoading || !d) return <PageLoader rows={4} columns={4} />;
 
-    const totaux = calcDoc(detailLignes);
+    const totaux = calcDoc(detailLignes, { remiseGlobalPct: Number(d.remiseGlobal) || 0 });
 
     return (
       <div className="space-y-4">
@@ -539,6 +604,7 @@ export default function DevisPage() {
             header={{
               type: "devis", numero: apercuTarget.d.numero, date: apercuTarget.d.date,
               statut: apercuTarget.d.statut, notes: apercuTarget.d.notes ?? undefined,
+              remiseGlobalPct: Number(apercuTarget.d.remiseGlobal) || 0,
             }}
             party={{
               nom: apercuTarget.d.client.nom, adresse: apercuTarget.d.client.adresse,

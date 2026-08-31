@@ -584,12 +584,25 @@ export default function FacturationPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>Statut</Label>
-                  <Select value={form.statut} onValueChange={v => setForm(f => ({ ...f, statut: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {STATUTS_FORM.map(s => <SelectItem key={s} value={s}>{STATUT_LABEL[s] ?? s}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  {(() => {
+                    const paidFacture = editingId ? factures.find(f => f.id === editingId) : undefined;
+                    if (paidFacture && Number(paidFacture.montantPaye) > 0) {
+                      return (
+                        <div>
+                          <StatusBadge status={paidFacture.statut} />
+                          <p className="text-[11px] text-muted-foreground mt-1">Statut dérivé du règlement — non modifiable.</p>
+                        </div>
+                      );
+                    }
+                    return (
+                      <Select value={form.statut} onValueChange={v => setForm(f => ({ ...f, statut: v }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {STATUTS_FORM.map(s => <SelectItem key={s} value={s}>{STATUT_LABEL[s] ?? s}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

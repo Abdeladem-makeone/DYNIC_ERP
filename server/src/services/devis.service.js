@@ -1,24 +1,5 @@
 import { prisma } from '../db.js';
-import { Decimal } from '@prisma/client/runtime/library';
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function calcTotaux(lignes) {
-  let sousTotal = new Decimal(0);
-  const lignesCalc = lignes.map((l, i) => {
-    const base  = new Decimal(l.prixUnitaire).mul(l.quantite);
-    const apres = base.mul(1 - (l.remise || 0) / 100);
-    sousTotal   = sousTotal.add(apres);
-    return { ...l, ordre: i, total: apres };
-  });
-  // TVA multi-taux : chaque ligne a son propre taux
-  const montantTva = lignes.reduce((acc, l) => {
-    const ht = new Decimal(l.prixUnitaire).mul(l.quantite).mul(1 - (l.remise || 0) / 100);
-    return acc.add(ht.mul((l.tva ?? 20) / 100));
-  }, new Decimal(0));
-  const total = sousTotal.add(montantTva);
-  return { lignesCalc, sousTotal, montantTva, total };
-}
+import { calcTotauxDoc } from '../utils/totaux.js';
 
 /** Génère le prochain numéro DEV-XXXX à l'intérieur d'une transaction */
 async function nextNumeroTx(tx) {
@@ -73,7 +54,9 @@ export const devisService = {
 
   async create({ lignes = [], ...data }) {
     return prisma.$transaction(async (tx) => {
-      const { lignesCalc, sousTotal, montantTva, total } = calcTotaux(lignes);
+      const remiseGlobal = Number(data.remiseGlobal) || 0;
+      const { lignesCalc, sousTotal, montantTva, total } =
+        calcTotauxDoc(lignes, { remiseGlobalPct: remiseGlobal });
       const parseDate   = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
       const numero      = data.numero   || await nextNumeroTx(tx);
       const dateVal     = parseDate(data.date);
@@ -81,6 +64,7 @@ export const devisService = {
       return tx.devis.create({
         data: {
           ...data,
+          remiseGlobal,
           numero,
           date:     dateVal,
           validite: validiteVal,
@@ -95,11 +79,26 @@ export const devisService = {
   },
 
   async update(id, { lignes, ...data }) {
-    // Vérifier que le devis existe
-    const existing = await prisma.devis.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.devis.findUnique({
+      where:  { id },
+      select: { id: true, remiseGlobal: true, commandes: { select: { id: true, numero: true } } },
+    });
     if (!existing) throw Object.assign(new Error('Devis introuvable'), { status: 404 });
 
-    // Convertir dates string → Date (UTC minuit)
+    // LOG-5 — un devis converti en commande n'est plus modifiable, sauf ses notes.
+    if (existing.commandes.length > 0) {
+      const touche = ['lignes', 'clientId', 'objet', 'date', 'validite', 'remiseGlobal', 'acompte', 'conditions']
+        .some((k) => (k === 'lignes' ? lignes !== undefined : data[k] !== undefined));
+      if (touche) {
+        throw Object.assign(
+          new Error(`Ce devis a été converti en commande (${existing.commandes[0].numero}) — ` +
+            `seules les notes restent modifiables. Modifiez la commande à la place.`),
+          { status: 409 },
+        );
+      }
+      return prisma.devis.update({ where: { id }, data: { notes: data.notes }, include: { lignes: true } });
+    }
+
     const parseDate = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
     if (data.date)     data.date     = parseDate(data.date);
     if (data.validite) data.validite = parseDate(data.validite);
@@ -107,10 +106,14 @@ export const devisService = {
     if (lignes) {
       return prisma.$transaction(async (tx) => {
         await tx.ligneDevis.deleteMany({ where: { devisId: id } });
-        const { lignesCalc, sousTotal, montantTva, total } = calcTotaux(lignes);
+        const remiseGlobal = data.remiseGlobal !== undefined
+          ? Number(data.remiseGlobal) || 0
+          : Number(existing.remiseGlobal) || 0;
+        const { lignesCalc, sousTotal, montantTva, total } =
+          calcTotauxDoc(lignes, { remiseGlobalPct: remiseGlobal });
         return tx.devis.update({
           where: { id },
-          data: { ...data, sousTotal, montantTva, total, lignes: { create: lignesCalc } },
+          data: { ...data, remiseGlobal, sousTotal, montantTva, total, lignes: { create: lignesCalc } },
           include: { lignes: true, client: { select: { id: true, nom: true } } },
         });
       });
@@ -173,7 +176,29 @@ export const devisService = {
         );
       }
 
-      // 5. Créer la commande
+      // 5. Créer la commande.
+      // La commande n'a pas de champ `remiseGlobal` : on replie la remise
+      // globale du devis dans la remise de chaque ligne (remises combinées),
+      // puis on recalcule les totaux → commande auto-cohérente, total identique.
+      const g = Number(d.remiseGlobal) || 0;
+      const lignesRepli = d.lignes.map((l) => {
+        const rLigne = Number(l.remise) || 0;
+        const remiseCombinee = g > 0
+          ? +(100 * (1 - (1 - rLigne / 100) * (1 - g / 100))).toFixed(2)
+          : rLigne;
+        return {
+          designation:  l.designation,
+          description:  l.description,
+          quantite:     l.quantite,
+          unite:        l.unite,
+          prixUnitaire: l.prixUnitaire,
+          remise:       remiseCombinee,
+          tva:          l.tva,
+          produitId:    l.produitId ?? null,
+        };
+      });
+      const { lignesCalc, sousTotal, montantTva, total } = calcTotauxDoc(lignesRepli);
+
       const numero = await nextNumeroCommandeTx(tx);
       const commande = await tx.commande.create({
         data: {
@@ -181,23 +206,10 @@ export const devisService = {
           clientId:   d.clientId,
           devisId:    d.id,
           objet:      d.objet,
-          sousTotal:  d.sousTotal,
-          montantTva: d.montantTva,
-          total:      d.total,
-          lignes: {
-            create: d.lignes.map((l, i) => ({
-              ordre:        i,
-              designation:  l.designation,
-              description:  l.description,
-              quantite:     l.quantite,
-              unite:        l.unite,
-              prixUnitaire: l.prixUnitaire,
-              remise:       l.remise,
-              tva:          l.tva,
-              total:        l.total,
-              produitId:    l.produitId ?? null,
-            })),
-          },
+          sousTotal,
+          montantTva,
+          total,
+          lignes: { create: lignesCalc },
         },
         include: { lignes: true, client: { select: { id: true, nom: true } } },
       });

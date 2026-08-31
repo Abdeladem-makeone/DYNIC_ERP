@@ -166,8 +166,21 @@ export const facturesService = {
   },
 
   async update(id, data) {
-    const existing = await prisma.facture.findUnique({ where: { id }, select: { id: true, statut: true, numero: true, client: { select: { nom: true } } }, include: { client: { select: { nom: true } } } });
+    // NB : `select` seul (Prisma interdit `select` + `include` simultanés).
+    const existing = await prisma.facture.findUnique({
+      where:  { id },
+      select: { id: true, statut: true, numero: true, montantPaye: true, total: true, client: { select: { nom: true } } },
+    });
     if (!existing) throw Object.assign(new Error('Facture introuvable'), { status: 404 });
+
+    // LOG-6 (défense) — PARTIELLEMENT_PAYEE / PAYEE sont dérivés du règlement.
+    if (data.statut === 'PAYEE' || data.statut === 'PARTIELLEMENT_PAYEE') {
+      throw Object.assign(
+        new Error('Le statut de règlement est dérivé des paiements — non modifiable directement.'),
+        { status: 422 },
+      );
+    }
+
     const updated = await prisma.facture.update({ where: { id }, data });
 
     // Notification si passage EN_RETARD

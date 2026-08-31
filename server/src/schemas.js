@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide (YYYY-MM-DD attendu)').optional();
 const positiveDecimal = z.union([z.number().positive(), z.string().regex(/^\d+(\.\d+)?$/)]);
+const pct0to100 = z.union([z.number().min(0).max(100), z.string().regex(/^\d+(\.\d+)?$/)]).optional();
 
 const ligneSchema = z.object({
   ordre:        z.number().int().min(0).optional(),
@@ -38,13 +39,16 @@ export const clientUpdateSchema = clientCreateSchema.partial();
 // ─── Devis ───────────────────────────────────────────────────────────────────
 
 export const devisCreateSchema = z.object({
-  clientId: z.string().min(1, 'Client requis'),
-  objet:    z.string().max(500).optional(),
-  date:     dateStr,
-  validite: dateStr,
-  statut:   z.enum(['BROUILLON', 'ENVOYE', 'ACCEPTE', 'REFUSE', 'EXPIRE']).optional(),
-  notes:    z.string().optional(),
-  lignes:   z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
+  clientId:     z.string().min(1, 'Client requis'),
+  objet:        z.string().max(500).optional(),
+  date:         dateStr,
+  validite:     dateStr,
+  statut:       z.enum(['BROUILLON', 'ENVOYE', 'ACCEPTE', 'REFUSE', 'EXPIRE']).optional(),
+  notes:        z.string().optional(),
+  conditions:   z.string().optional(),
+  acompte:      positiveDecimal.optional(),
+  remiseGlobal: pct0to100,
+  lignes:       z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
 }).passthrough();
 
 export const devisUpdateSchema = devisCreateSchema.partial();
@@ -65,18 +69,21 @@ export const commandeUpdateSchema = commandeCreateSchema.partial();
 
 // ─── Factures ────────────────────────────────────────────────────────────────
 
+// LOG-6 — PARTIELLEMENT_PAYEE / PAYEE sont *dérivés* du règlement : non saisissables.
+const factureStatutManuel = z.enum(['BROUILLON', 'ENVOYEE', 'EN_ATTENTE', 'EN_RETARD', 'ANNULEE']);
+
 export const factureCreateSchema = z.object({
   clientId:  z.string().min(1, 'Client requis'),
   objet:     z.string().max(500).optional(),
   date:      dateStr,
   echeance:  dateStr,
-  statut:    z.enum(['BROUILLON', 'ENVOYEE', 'EN_ATTENTE', 'PARTIELLEMENT_PAYEE', 'PAYEE', 'EN_RETARD', 'ANNULEE']).optional(),
+  statut:    factureStatutManuel.optional(),
   notes:     z.string().optional(),
   lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
 }).passthrough();
 
 export const factureUpdateSchema = z.object({
-  statut: z.enum(['BROUILLON', 'ENVOYEE', 'EN_ATTENTE', 'PARTIELLEMENT_PAYEE', 'PAYEE', 'EN_RETARD', 'ANNULEE']).optional(),
+  statut: factureStatutManuel.optional(),
   notes:  z.string().optional(),
   objet:  z.string().optional(),
   echeance: dateStr,

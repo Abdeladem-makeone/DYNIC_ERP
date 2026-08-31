@@ -54,6 +54,36 @@ export const clientsService = {
   },
 
   async remove(id) {
+    // LOG-10 — refuser la suppression d'un client rattaché à des documents.
+    const client = await prisma.client.findUnique({
+      where:  { id },
+      select: {
+        _count: {
+          select: { devis: true, commandes: true, factures: true, projets: true, interventions: true, tickets: true },
+        },
+      },
+    });
+    if (!client) throw Object.assign(new Error('Client introuvable'), { status: 404 });
+
+    const c = client._count;
+    const liens = [
+      c.devis        && `${c.devis} devis`,
+      c.commandes    && `${c.commandes} commande(s)`,
+      c.factures     && `${c.factures} facture(s)`,
+      c.projets      && `${c.projets} projet(s)`,
+      c.interventions && `${c.interventions} intervention(s)`,
+      c.tickets      && `${c.tickets} ticket(s) SAV`,
+    ].filter(Boolean);
+
+    if (liens.length > 0) {
+      throw Object.assign(
+        new Error(
+          `Ce client est rattaché à ${liens.join(', ')} — suppression impossible. ` +
+          `Passez-le plutôt en statut « Inactif ».`,
+        ),
+        { status: 409 },
+      );
+    }
     return prisma.client.delete({ where: { id } });
   },
 };
