@@ -293,7 +293,7 @@ Chacun est un mini-projet, à prioriser selon le besoin réel. À **cadrer** ava
 - [x] Phase 1 — Durcissement sécurité rapide (SEC-6..10) — test:all vert (74 API + 36 e2e)
 - [x] Phase 2 — Verrous documents & statuts dérivés (LOG-5,6,10,12) — test:all vert (78 API + 36 e2e)
 - [x] Phase 3 — Numérotation atomique par type/année (LOG-7, M7) — test:all vert (80 API + 36 e2e)
-- [ ] Phase 4 — Stock ⇄ facturation unifié (LOG-2,3,4)
+- [x] Phase 4 — Stock ⇄ facturation unifié (LOG-2,3,4) — test:all vert (82 API + 36 e2e)
 - [ ] Phase 5 — Avoirs (M2, LOG-4)
 - [ ] Phase 6 — Comptabilité automatique (M1)
 - [ ] Phase 7 — Facturation partielle (LOG-9, M4)

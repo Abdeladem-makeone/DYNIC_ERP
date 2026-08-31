@@ -146,6 +146,110 @@ export async function creerMouvement(tx, data) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
+// STOCK ⇄ FACTURATION (Phase 4 — LOG-2/3/4)
+// ═════════════════════════════════════════════════════════════════════════════
+// Décrément / restitution du stock (modèle `Stock` par emplacement, celui que
+// lit la page Catalogue) lié au cycle de vie d'une facture. Idempotent via
+// `Facture.stockEngage`. À appeler DANS la transaction du service factures.
+
+/** Une ligne de facture concerne-t-elle un article suivi en stock ? */
+async function ligneStockable(tx, produitId) {
+  if (!produitId) return null;
+  const prod = await tx.produit.findUnique({
+    where:  { id: produitId },
+    select: { nom: true, type: true, vendable: true, gererStock: true },
+  });
+  if (!prod) return null;
+  const suivi = prod.gererStock !== false && prod.type !== 'SERVICE' && prod.type !== 'MATIERE_PREMIERE';
+  return { ...prod, suivi };
+}
+
+async function stockPrincipal(tx, produitId) {
+  let s = await tx.stock.findFirst({ where: { produitId, emplacement: 'Principal' } });
+  if (!s) s = await tx.stock.create({ data: { produitId, quantite: 0, emplacement: 'Principal' } });
+  return s;
+}
+
+/**
+ * Décrémente le stock pour les lignes stockables d'une facture confirmée.
+ * Lève 422 si un produit est non vendable ou si le stock est insuffisant.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ id, numero, stockEngage, lignes: {produitId, quantite}[] }} facture
+ */
+export async function engagerVenteFacture(tx, facture) {
+  if (facture.stockEngage) return { engage: false, raison: 'déjà engagé' };
+
+  // 1. Validation préalable (tout ou rien).
+  for (const l of facture.lignes) {
+    const prod = await ligneStockable(tx, l.produitId);
+    if (!prod) continue;
+    if (prod.vendable === false) {
+      throw Object.assign(new Error(`Le produit "${prod.nom}" ne peut pas être vendu.`), { status: 422 });
+    }
+    if (!prod.suivi) continue;
+    const stocks = await tx.stock.findMany({ where: { produitId: l.produitId }, select: { quantite: true } });
+    const dispo  = stocks.reduce((s, x) => s + Number(x.quantite), 0);
+    if (dispo < Number(l.quantite)) {
+      throw Object.assign(
+        new Error(`Stock insuffisant pour "${prod.nom}" : disponible ${dispo}, demandé ${l.quantite}. ` +
+          `Réapprovisionnez ou laissez la facture en brouillon.`),
+        { status: 422 },
+      );
+    }
+  }
+
+  // 2. Décrément + mouvements.
+  for (const l of facture.lignes) {
+    const prod = await ligneStockable(tx, l.produitId);
+    if (!prod?.suivi) continue;
+    const stock = await stockPrincipal(tx, l.produitId);
+    await tx.stock.update({ where: { id: stock.id }, data: { quantite: { decrement: Number(l.quantite) } } });
+    await tx.mouvementStock.create({
+      data: {
+        stockId:   stock.id,
+        produitId: l.produitId,
+        type:      'SORTIE',
+        quantite:  Number(l.quantite),
+        motif:     `Vente — ${facture.numero}`,
+        reference: facture.numero,
+      },
+    });
+  }
+
+  await tx.facture.update({ where: { id: facture.id }, data: { stockEngage: true } });
+  return { engage: true };
+}
+
+/**
+ * Restitue le stock d'une facture précédemment engagée (annulation / suppression).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ id, numero, stockEngage, lignes: {produitId, quantite}[] }} facture
+ */
+export async function annulerVenteFacture(tx, facture) {
+  if (!facture.stockEngage) return { restitue: false };
+
+  for (const l of facture.lignes) {
+    const prod = await ligneStockable(tx, l.produitId);
+    if (!prod?.suivi) continue;
+    const stock = await stockPrincipal(tx, l.produitId);
+    await tx.stock.update({ where: { id: stock.id }, data: { quantite: { increment: Number(l.quantite) } } });
+    await tx.mouvementStock.create({
+      data: {
+        stockId:   stock.id,
+        produitId: l.produitId,
+        type:      'ENTREE',
+        quantite:  Number(l.quantite),
+        motif:     `Annulation vente — ${facture.numero}`,
+        reference: facture.numero,
+      },
+    });
+  }
+
+  await tx.facture.update({ where: { id: facture.id }, data: { stockEngage: false } });
+  return { restitue: true };
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 // OPÉRATIONS PUBLIQUES
 // ═════════════════════════════════════════════════════════════════════════════
 

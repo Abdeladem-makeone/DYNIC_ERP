@@ -1,8 +1,11 @@
 import { prisma } from '../db.js';
 import { Decimal } from '@prisma/client/runtime/library';
 import { createNotif, getAdminUserIds } from '../utils/notif.js';
-
 import { nextNumero } from '../utils/reference.js';
+import { engagerVenteFacture, annulerVenteFacture } from './stockMvt.service.js';
+
+// Une facture « confirmée » (≠ brouillon, ≠ annulée) engage le stock.
+const estConfirmee = (s) => s !== 'BROUILLON' && s !== 'ANNULEE';
 
 export const facturesService = {
 
@@ -43,49 +46,10 @@ export const facturesService = {
   },
 
   async create({ lignes = [], ...data }) {
-    const result = await prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx) => {
+      const isConfirmed = data.statut ? estConfirmee(data.statut) : false;
 
-      // ── Validation produits (vendable + stock) ───────────────────────────────
-      const isConfirmed = data.statut && data.statut !== 'BROUILLON';
-      for (const l of lignes) {
-        if (!l.produitId) continue;
-        const prod = await tx.produit.findUnique({
-          where:  { id: l.produitId },
-          select: { nom: true, type: true, vendable: true },
-        });
-        if (!prod) continue;
-
-        // 1. Produit non vendable → interdit
-        if (prod.vendable === false) {
-          throw Object.assign(
-            new Error(`Le produit "${prod.nom}" ne peut pas être vendu (politique commerciale désactivée).`),
-            { status: 422 }
-          );
-        }
-
-        // 2. Stock insuffisant → interdit pour les produits stockables (hors BROUILLON)
-        if (isConfirmed && (prod.type === 'PRODUIT' || prod.type === 'COMPOSE')) {
-          const stocks = await tx.stock.findMany({
-            where:  { produitId: l.produitId },
-            select: { quantite: true },
-          });
-          const stockTotal = stocks.reduce((s, st) => s + Number(st.quantite), 0);
-          const qteRequise = Number(l.quantite);
-
-          if (stockTotal < qteRequise) {
-            throw Object.assign(
-              new Error(
-                `Stock insuffisant pour "${prod.nom}" : ` +
-                `disponible ${stockTotal}, demandé ${qteRequise}. ` +
-                `Réapprovisionnez le stock ou créez un brouillon.`
-              ),
-              { status: 422 }
-            );
-          }
-        }
-      }
-
-      // ── Calcul TVA multi-taux ────────────────────────────────────────────────
+      // ── Calcul TVA multi-taux ──────────────────────────────────────────────
       let sousTotal = new Decimal(0);
       const lignesCalc = lignes.map((l, i) => {
         const base  = new Decimal(l.prixUnitaire).mul(l.quantite);
@@ -100,17 +64,14 @@ export const facturesService = {
       const total = sousTotal.add(montantTva);
 
       const numero = data.numero || await nextNumero(tx, 'FACTURE');
-
       const parseDate = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
-      const dateVal     = parseDate(data.date);
-      const echeanceVal = parseDate(data.echeance);
 
       const facture = await tx.facture.create({
         data: {
           ...data,
           numero,
-          date:     dateVal,
-          echeance: echeanceVal,
+          date:     parseDate(data.date),
+          echeance: parseDate(data.echeance),
           sousTotal,
           montantTva,
           total,
@@ -119,55 +80,27 @@ export const facturesService = {
         include: { lignes: true, client: { select: { id: true, nom: true } } },
       });
 
-      // ── Déduction stock pour les factures confirmées ─────────────────────────
+      // ── Engagement du stock si la facture naît confirmée (LOG-2/3) ─────────
       if (isConfirmed) {
-        for (const l of lignes) {
-          if (!l.produitId) continue;
-          const prod = await tx.produit.findUnique({
-            where:  { id: l.produitId },
-            select: { type: true, nom: true },
-          });
-          if (!prod || (prod.type !== 'PRODUIT' && prod.type !== 'COMPOSE')) continue;
-
-          let stock = await tx.stock.findFirst({
-            where: { produitId: l.produitId, emplacement: 'Principal' },
-          });
-          if (!stock) {
-            stock = await tx.stock.create({
-              data: { produitId: l.produitId, quantite: 0, emplacement: 'Principal' },
-            });
-          }
-          await tx.stock.update({
-            where: { id: stock.id },
-            data:  { quantite: { decrement: Number(l.quantite) } },
-          });
-          await tx.mouvementStock.create({
-            data: {
-              stockId:   stock.id,
-              type:      'SORTIE',
-              quantite:  Number(l.quantite),
-              motif:     `Vente — ${facture.numero}`,
-              reference: facture.numero,
-            },
-          });
-        }
+        await engagerVenteFacture(tx, { ...facture, stockEngage: false });
       }
 
       return facture;
     });
-
-    return result;
   },
 
   async update(id, data) {
-    // NB : `select` seul (Prisma interdit `select` + `include` simultanés).
     const existing = await prisma.facture.findUnique({
       where:  { id },
-      select: { id: true, statut: true, numero: true, montantPaye: true, total: true, client: { select: { nom: true } } },
+      select: {
+        id: true, statut: true, numero: true, montantPaye: true, total: true, stockEngage: true,
+        client: { select: { nom: true } },
+        lignes: { select: { produitId: true, quantite: true } },
+      },
     });
     if (!existing) throw Object.assign(new Error('Facture introuvable'), { status: 404 });
 
-    // LOG-6 (défense) — PARTIELLEMENT_PAYEE / PAYEE sont dérivés du règlement.
+    // LOG-6 — PARTIELLEMENT_PAYEE / PAYEE sont dérivés du règlement.
     if (data.statut === 'PAYEE' || data.statut === 'PARTIELLEMENT_PAYEE') {
       throw Object.assign(
         new Error('Le statut de règlement est dérivé des paiements — non modifiable directement.'),
@@ -175,7 +108,24 @@ export const facturesService = {
       );
     }
 
-    const updated = await prisma.facture.update({ where: { id }, data });
+    const nouveauStatut = data.statut ?? existing.statut;
+    // Transitions réelles uniquement (pas ENVOYEE→EN_RETARD, deux statuts confirmés).
+    const entreEnConfirme = !estConfirmee(existing.statut) && estConfirmee(nouveauStatut);
+    const passeEnAnnule   = existing.statut !== 'ANNULEE' && nouveauStatut === 'ANNULEE';
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.facture.update({ where: { id }, data });
+
+      // LOG-3 — brouillon → confirmé : on engage le stock.
+      if (entreEnConfirme && !existing.stockEngage) {
+        await engagerVenteFacture(tx, { ...existing, stockEngage: false });
+      }
+      // LOG-4 — → ANNULEE : on restitue le stock (si engagé).
+      if (passeEnAnnule && existing.stockEngage) {
+        await annulerVenteFacture(tx, { ...existing, stockEngage: true });
+      }
+      return u;
+    });
 
     // Notification si passage EN_RETARD
     if (data.statut === 'EN_RETARD' && existing.statut !== 'EN_RETARD') {
@@ -193,7 +143,11 @@ export const facturesService = {
   async remove(id) {
     const f = await prisma.facture.findUnique({
       where:  { id },
-      select: { paiements: { select: { id: true } } },
+      select: {
+        id: true, numero: true, stockEngage: true,
+        paiements: { select: { id: true } },
+        lignes:    { select: { produitId: true, quantite: true } },
+      },
     });
     if (!f) throw Object.assign(new Error('Facture introuvable'), { status: 404 });
     if (f.paiements?.length > 0) {
@@ -202,15 +156,18 @@ export const facturesService = {
         { status: 409 }
       );
     }
-    await prisma.facture.delete({ where: { id } });
+
+    await prisma.$transaction(async (tx) => {
+      if (f.stockEngage) {
+        await annulerVenteFacture(tx, { ...f, stockEngage: true });
+      }
+      await tx.facture.delete({ where: { id } });
+    });
   },
 
   /**
    * Enregistre un paiement et met à jour le statut de la facture dans une transaction.
-   * Validations :
-   *  - facture non annulée
-   *  - montant > 0
-   *  - pas de surpaiement
+   * Validations : facture non annulée, montant > 0, pas de surpaiement.
    */
   async addPaiement(factureId, { montant, mode, date, reference, notes }) {
     if (!montant || Number(montant) <= 0) {
@@ -218,7 +175,13 @@ export const facturesService = {
     }
 
     return prisma.$transaction(async (tx) => {
-      const f = await tx.facture.findUnique({ where: { id: factureId } });
+      const f = await tx.facture.findUnique({
+        where:  { id: factureId },
+        select: {
+          id: true, statut: true, numero: true, total: true, montantPaye: true, stockEngage: true,
+          lignes: { select: { produitId: true, quantite: true } },
+        },
+      });
       if (!f) throw Object.assign(new Error('Facture introuvable'), { status: 404 });
 
       if (f.statut === 'ANNULEE') {
@@ -229,7 +192,6 @@ export const facturesService = {
       const dejaPayé      = new Decimal(f.montantPaye);
       const totalFacture  = new Decimal(f.total);
 
-      // Vérifier surpaiement
       if (dejaPayé.add(montantDecimal).gt(totalFacture.mul(1.001))) {
         throw Object.assign(
           new Error(`Paiement de ${montant} MAD dépasse le restant dû (${totalFacture.sub(dejaPayé).toFixed(2)} MAD)`),
@@ -252,6 +214,11 @@ export const facturesService = {
         data:  { montantPaye: newPaye, statut },
       });
 
+      // Un premier règlement sort la facture du brouillon → engage le stock.
+      if (estConfirmee(statut) && !f.stockEngage) {
+        await engagerVenteFacture(tx, { ...f, stockEngage: false });
+      }
+
       return { facture: updated, paiement };
     });
   },
@@ -263,13 +230,13 @@ export const facturesService = {
 
       await tx.paiement.delete({ where: { id: paiementId } });
 
-      // Recalculer montantPaye de la facture
       const agg = await tx.paiement.aggregate({
         where: { factureId: p.factureId },
         _sum:  { montant: true },
       });
       const newPaye = new Decimal(agg._sum.montant ?? 0);
       const f       = await tx.facture.findUnique({ where: { id: p.factureId } });
+      // Le stock reste engagé : EN_ATTENTE est un statut confirmé.
       const statut  = newPaye.gte(new Decimal(f.total).mul(0.999)) ? 'PAYEE'
                     : newPaye.gt(0)                                  ? 'PARTIELLEMENT_PAYEE'
                     : 'EN_ATTENTE';

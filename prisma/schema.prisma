@@ -551,6 +551,10 @@ model Facture {
   total       Decimal       @db.Decimal(14, 2)
   montantPaye Decimal       @default(0) @db.Decimal(14, 2)
 
+  /// Phase 4 (LOG-2/3/4) — true quand le stock a été décrémenté pour cette
+  /// facture. Garantit l'idempotence : on n'engage / ne restitue qu'une fois.
+  stockEngage Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
