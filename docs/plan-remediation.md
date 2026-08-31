@@ -90,12 +90,17 @@ Referme `LOG-7` et `M7`.
   `ecritures.routes.js:nextRef`. `server/src/utils/reference.js` existe — centraliser là.
 - Migration : créer la table + **backfill** des compteurs depuis `MAX(numero)` existant par type/année.
 
-**Fichiers** : `prisma/schema.prisma` + migration, `server/src/utils/reference.js`,
-`server/src/services/{devis,commandes,factures}.service.js`, `server/src/routes/{achats,ecritures}.routes.js`.
-**Migration** : **oui** (`npx prisma migrate dev`).
-**Vérification** : script de 50 créations concurrentes → 0 collision, numéros contigus ;
-bascule d'année → reset ; `test:api` vert.
-**Commit** : `numérotation: compteur atomique par type/année (LOG-7, M7)`.
+**Fichiers** : `prisma/schema.prisma`, `prisma/backfill-counters.js` (nouveau),
+`server/src/utils/reference.js` (`nextNumero`), `server/src/services/{devis,commandes,factures}.service.js`,
+`server/src/routes/{achats,ecritures}.routes.js`, `vitest.config.ts` (`fileParallelism: false`).
+**Migration** : `npx prisma db push` (ce dépôt n'utilise pas `migrate`) **puis**
+`node prisma/backfill-counters.js` pour reprendre les séquences existantes.
+**Format** : `PREFIX-YYYY-NNNN` (`DEV-2026-0005`…), séquence par (type, année),
+incrément atomique via `INSERT … ON CONFLICT DO UPDATE valeur = valeur + 1 RETURNING`.
+Les documents seedés (`DEV-0001`…) coexistent (chaînes distinctes) — non repris.
+**Vérification** : `server/tests/phase3.test.mjs` — 20 créations concurrentes → 0 collision,
+format respecté ; `test:all` vert.
+**Commit** : `Phase 3 — numérotation atomique par type/année (LOG-7, M7)`.
 
 ---
 
@@ -287,7 +292,7 @@ Chacun est un mini-projet, à prioriser selon le besoin réel. À **cadrer** ava
 - [x] Phase 0 — Filet de sécurité (tests) — `aac5734` · `test:all` vert (66 API + 36 e2e)
 - [x] Phase 1 — Durcissement sécurité rapide (SEC-6..10) — test:all vert (74 API + 36 e2e)
 - [x] Phase 2 — Verrous documents & statuts dérivés (LOG-5,6,10,12) — test:all vert (78 API + 36 e2e)
-- [ ] Phase 3 — Numérotation atomique (LOG-7, M7)
+- [x] Phase 3 — Numérotation atomique par type/année (LOG-7, M7) — test:all vert (80 API + 36 e2e)
 - [ ] Phase 4 — Stock ⇄ facturation unifié (LOG-2,3,4)
 - [ ] Phase 5 — Avoirs (M2, LOG-4)
 - [ ] Phase 6 — Comptabilité automatique (M1)

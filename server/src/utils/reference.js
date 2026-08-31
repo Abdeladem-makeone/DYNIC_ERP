@@ -1,3 +1,49 @@
+import { prisma } from '../db.js';
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Numérotation atomique des documents (LOG-7 / M7)
+// ═════════════════════════════════════════════════════════════════════════════
+
+const DOC_PREFIX = {
+  DEVIS:    'DEV',
+  COMMANDE: 'CMD',
+  FACTURE:  'FAC',
+  ACHAT:    'BC',
+};
+
+/**
+ * Numéro de document unique et séquentiel : `PREFIX-YYYY-NNNN`.
+ *
+ * Séquence par (scope, année), remise à zéro chaque année. L'incrément se fait
+ * en **une seule instruction atomique** (`INSERT … ON CONFLICT DO UPDATE
+ * valeur = valeur + 1 RETURNING`) → aucune collision quelle que soit la
+ * concurrence, et pas de contention prolongée (le verrou de ligne dure
+ * quelques millisecondes, hors de la transaction de création du document).
+ *
+ * Appelé avec le client de transaction (`tx`) quand on crée un document, pour
+ * partager la connexion (le pool peut être limité à 1) et éviter les trous :
+ * le numéro n'est acquis qu'au sein de la même transaction que le document.
+ *
+ * @param {import('@prisma/client').PrismaClient} db  client Prisma OU client `tx`
+ * @param {string} scope  "DEVIS" | "COMMANDE" | "FACTURE" | "ACHAT" | "ECRITURE:<journal>"
+ * @param {string} [prefixOverride]  préfixe affiché (défaut : DOC_PREFIX[scope])
+ */
+export async function nextNumero(db = prisma, scope, prefixOverride) {
+  const annee  = new Date().getFullYear();
+  const prefix = prefixOverride || DOC_PREFIX[scope] || scope.split(':').pop().slice(0, 4).toUpperCase();
+
+  const rows = await db.$queryRaw`
+    INSERT INTO "document_counters" ("scope", "annee", "valeur", "updatedAt")
+    VALUES (${scope}, ${annee}, 1, now())
+    ON CONFLICT ("scope", "annee")
+    DO UPDATE SET "valeur" = "document_counters"."valeur" + 1, "updatedAt" = now()
+    RETURNING "valeur"
+  `;
+  const valeur = Number(rows[0].valeur);
+
+  return `${prefix}-${annee}-${String(valeur).padStart(4, '0')}`;
+}
+
 /**
  * Génération automatique de référence et désignation pour les matières premières
  * Format: MAT-UNI-DIM-COLFIN-MARQUE

@@ -1,22 +1,6 @@
 import { prisma } from '../db.js';
 import { calcTotauxDoc } from '../utils/totaux.js';
-
-/** Génère le prochain numéro DEV-XXXX à l'intérieur d'une transaction */
-async function nextNumeroTx(tx) {
-  const last = await tx.devis.findFirst({ orderBy: { createdAt: 'desc' }, select: { numero: true } });
-  if (!last) return 'DEV-0001';
-  const m = last.numero.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `DEV-${String(n).padStart(4, '0')}`;
-}
-
-async function nextNumeroCommandeTx(tx) {
-  const last = await tx.commande.findFirst({ orderBy: { createdAt: 'desc' }, select: { numero: true } });
-  if (!last) return 'CMD-0001';
-  const m = last.numero.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `CMD-${String(n).padStart(4, '0')}`;
-}
+import { nextNumero } from '../utils/reference.js';
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -64,7 +48,7 @@ export const devisService = {
       const { lignesCalc, sousTotal, montantTva, total } =
         calcTotauxDoc(lignes, { remiseGlobalPct: remiseGlobal });
       const parseDate   = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
-      const numero      = data.numero   || await nextNumeroTx(tx);
+      const numero      = data.numero   || await nextNumero(tx, 'DEVIS');
       const dateVal     = parseDate(data.date);
       const validiteVal = parseDate(data.validite);
       return tx.devis.create({
@@ -205,7 +189,7 @@ export const devisService = {
       });
       const { lignesCalc, sousTotal, montantTva, total } = calcTotauxDoc(lignesRepli);
 
-      const numero = await nextNumeroCommandeTx(tx);
+      const numero = await nextNumero(tx, 'COMMANDE');
       const commande = await tx.commande.create({
         data: {
           numero,

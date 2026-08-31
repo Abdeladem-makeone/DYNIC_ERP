@@ -2,13 +2,7 @@ import { prisma } from '../db.js';
 import { Decimal } from '@prisma/client/runtime/library';
 import { createNotif, getAdminUserIds } from '../utils/notif.js';
 
-async function nextNumeroTx(tx) {
-  const last = await tx.facture.findFirst({ orderBy: { createdAt: 'desc' }, select: { numero: true } });
-  if (!last) return 'FAC-0001';
-  const m = last.numero.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `FAC-${String(n).padStart(4, '0')}`;
-}
+import { nextNumero } from '../utils/reference.js';
 
 export const facturesService = {
 
@@ -105,7 +99,7 @@ export const facturesService = {
       }, new Decimal(0));
       const total = sousTotal.add(montantTva);
 
-      const numero = data.numero || await nextNumeroTx(tx);
+      const numero = data.numero || await nextNumero(tx, 'FACTURE');
 
       const parseDate = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
       const dateVal     = parseDate(data.date);

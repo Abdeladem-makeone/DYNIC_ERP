@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import { Decimal } from '@prisma/client/runtime/library';
+import { nextNumero } from '../utils/reference.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -19,21 +20,6 @@ function calcTotaux(lignes) {
   return { lignesCalc, sousTotal, montantTva, total };
 }
 
-async function nextNumeroTx(tx) {
-  const last = await tx.commande.findFirst({ orderBy: { createdAt: 'desc' }, select: { numero: true } });
-  if (!last) return 'CMD-0001';
-  const m = last.numero.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `CMD-${String(n).padStart(4, '0')}`;
-}
-
-async function nextNumeroFactureTx(tx) {
-  const last = await tx.facture.findFirst({ orderBy: { createdAt: 'desc' }, select: { numero: true } });
-  if (!last) return 'FAC-0001';
-  const m = last.numero.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `FAC-${String(n).padStart(4, '0')}`;
-}
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -78,7 +64,7 @@ export const commandesService = {
     return prisma.$transaction(async (tx) => {
       const { lignesCalc, sousTotal, montantTva, total } = calcTotaux(lignes);
       const parseDate    = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
-      const numero       = data.numero   || await nextNumeroTx(tx);
+      const numero       = data.numero   || await nextNumero(tx, 'COMMANDE');
       const dateVal      = parseDate(data.date);
       const livraisonVal = parseDate(data.livraison);
       return tx.commande.create({
@@ -170,7 +156,7 @@ export const commandesService = {
       }
 
       // 5. Créer la facture en copiant toutes les lignes (produitId inclus)
-      const numero = await nextNumeroFactureTx(tx);
+      const numero = await nextNumero(tx, 'FACTURE');
       const facture = await tx.facture.create({
         data: {
           numero,

@@ -1403,6 +1403,19 @@ model Presence {
   @@map("presences")
 }
 
+/// Compteur de numérotation atomique par type de document et par année (LOG-7 / M7).
+/// `nextNumero()` fait un UPDATE ... valeur = valeur + 1 (verrou de ligne) →
+/// séquence continue sans trou ni collision, remise à zéro chaque année.
+model DocumentCounter {
+  scope     String   // "DEVIS" | "COMMANDE" | "FACTURE" | "ACHAT" | "ECRITURE:OD" …
+  annee     Int
+  valeur    Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([scope, annee])
+  @@map("document_counters")
+}
+
 // ═════════════════════════════════════════════════════════════════════════════
 // MODULE ANALYTICS — KPI & Tableaux de bord
 // ═════════════════════════════════════════════════════════════════════════════

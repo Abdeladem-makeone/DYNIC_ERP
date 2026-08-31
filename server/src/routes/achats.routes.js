@@ -6,18 +6,10 @@ import { Router } from 'express';
 import { prisma }    from '../db.js';
 import { verifyJWT } from '../middleware/verifyJWT.js';
 import { checkRole } from '../middleware/checkRole.js';
+import { nextNumero } from '../utils/reference.js';
 
 const router = Router();
 router.use(verifyJWT);
-
-// ── Numéro auto ───────────────────────────────────────────────────────────────
-async function nextNumero() {
-  const last = await prisma.achat.findFirst({ orderBy: { createdAt: 'desc' }, select: { numero: true } });
-  if (!last) return `BC-${new Date().getFullYear()}-001`;
-  const m = last.numero.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `BC-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`;
-}
 
 // ── Calcul totaux lignes ──────────────────────────────────────────────────────
 function calcTotaux(lignes = []) {
@@ -102,7 +94,7 @@ router.post('/', checkRole('stock', 'write'), async (req, res, next) => {
       nomFournisseur = f?.nom ?? 'Inconnu';
     }
 
-    const numero = await nextNumero();
+    const numero = await nextNumero(prisma, 'ACHAT');
     const { sousTotal, montantTva, total } = calcTotaux(lignes);
 
     const achat = await prisma.achat.create({

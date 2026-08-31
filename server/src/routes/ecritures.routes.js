@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma }    from '../db.js';
 import { verifyJWT } from '../middleware/verifyJWT.js';
 import { checkRole } from '../middleware/checkRole.js';
+import { nextNumero } from '../utils/reference.js';
 
 const router = Router();
 router.use(verifyJWT);
@@ -10,15 +11,8 @@ router.use(verifyJWT);
 
 async function nextRef(journal) {
   const prefix = journal ?? 'OD';
-  const last = await prisma.ecritureComptable.findFirst({
-    where: { journal: prefix },
-    orderBy: { createdAt: 'desc' },
-    select: { ref: true },
-  });
-  if (!last) return `${prefix}-${new Date().getFullYear()}-001`;
-  const m = last.ref.match(/(\d+)$/);
-  const n = m ? parseInt(m[1]) + 1 : 1;
-  return `${prefix}-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`;
+  // Séquence atomique par journal et par année (utils/reference.js).
+  return nextNumero(prisma, `ECRITURE:${prefix}`, prefix);
 }
 
 // ── Extraction du code numérique depuis un libellé de compte ─────────────────
