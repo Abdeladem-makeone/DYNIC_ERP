@@ -285,7 +285,7 @@ Chacun est un mini-projet, à prioriser selon le besoin réel. À **cadrer** ava
 ## Suivi
 
 - [x] Phase 0 — Filet de sécurité (tests) — `aac5734` · `test:all` vert (66 API + 36 e2e)
-- [ ] Phase 1 — Durcissement sécurité rapide (SEC-6..10)
+- [x] Phase 1 — Durcissement sécurité rapide (SEC-6..10) — test:all vert (74 API + 36 e2e)
 - [ ] Phase 2 — Verrous documents & statuts dérivés (LOG-5,6,10,12)
 - [ ] Phase 3 — Numérotation atomique (LOG-7, M7)
 - [ ] Phase 4 — Stock ⇄ facturation unifié (LOG-2,3,4)

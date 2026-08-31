@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express    from 'express';
 import cors       from 'cors';
+import helmet     from 'helmet';
 import cookieParser from 'cookie-parser';
 
 import { logger } from './utils/logger.js';
@@ -52,6 +53,16 @@ import { errorHandler }    from './middleware/errorHandler.js';
 
 export const createApp = () => {
   const app = express();
+  app.set('trust proxy', 1); // derrière un reverse-proxy : req.ip = vraie IP client
+
+  // ── En-têtes de sécurité (SEC-10) ─────────────────────────────────────────
+  // API JSON only : pas de CSP (le SPA est servi ailleurs et pose la sienne).
+  // COOP/CORP assouplis pour ne pas gêner le front cross-origin en dev.
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: false,
+  }));
 
   // ── CORS ──────────────────────────────────────────────────────────────────
   const allowed = (process.env.ALLOWED_ORIGINS || 'http://localhost:3001')

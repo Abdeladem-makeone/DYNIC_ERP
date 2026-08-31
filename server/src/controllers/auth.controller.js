@@ -1,5 +1,12 @@
 import { authService } from '../services/auth.service.js';
 
+const REFRESH_COOKIE = {
+  httpOnly: true,
+  secure:   process.env.NODE_ENV === 'production',
+  sameSite: 'strict',
+  maxAge:   7 * 24 * 60 * 60 * 1000,
+};
+
 export const authController = {
 
   async roles(req, res, next) {
@@ -25,12 +32,7 @@ export const authController = {
       });
 
       // Refresh token en cookie httpOnly (plus sécurisé que le body)
-      res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure:   process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge:   7 * 24 * 60 * 60 * 1000,
-      });
+      res.cookie('refreshToken', refreshToken, REFRESH_COOKIE);
 
       res.json({ accessToken, user });
     } catch (e) { next(e); }
@@ -40,7 +42,9 @@ export const authController = {
     try {
       const token = req.cookies?.refreshToken;
       if (!token) return res.status(401).json({ error: 'Refresh token manquant' });
-      const { accessToken } = await authService.refresh(token);
+      // SEC-7 — rotation : le service renvoie un nouveau refresh token à reposer en cookie.
+      const { accessToken, refreshToken } = await authService.refresh(token);
+      if (refreshToken) res.cookie('refreshToken', refreshToken, REFRESH_COOKIE);
       res.json({ accessToken });
     } catch (e) { next(e); }
   },
@@ -51,6 +55,14 @@ export const authController = {
       if (token) await authService.logout(token);
       res.clearCookie('refreshToken');
       res.json({ message: 'Déconnecté' });
+    } catch (e) { next(e); }
+  },
+
+  async logoutAll(req, res, next) {
+    try {
+      const result = await authService.logoutAll(req.user.id);
+      res.clearCookie('refreshToken');
+      res.json({ message: 'Toutes les sessions ont été révoquées', ...result });
     } catch (e) { next(e); }
   },
 

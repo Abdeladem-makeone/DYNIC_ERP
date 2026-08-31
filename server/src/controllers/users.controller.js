@@ -1,11 +1,12 @@
 import { usersService } from '../services/users.service.js';
 import { z }           from 'zod';
+import { isStrongPassword, PASSWORD_RULE } from '../utils/password.js';
 
 const createSchema = z.object({
   nom:      z.string().min(1, 'Nom requis').max(100),
   prenom:   z.string().max(100).optional(),
   email:    z.string().email('Email invalide'),
-  password: z.string().min(8, 'Mot de passe min. 8 caractères'),
+  password: z.string().refine(isStrongPassword, `Mot de passe trop faible : ${PASSWORD_RULE}`),
   roleId:   z.string().min(1, 'Rôle requis'),
 });
 

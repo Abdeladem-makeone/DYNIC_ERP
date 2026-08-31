@@ -17,8 +17,8 @@ const loginLimiter = rateLimit({
 // Refresh : plus permissif (token expire toutes les 15 min, plusieurs onglets).
 const refreshLimiter = rateLimit({ windowMs: 15 * 60_000, max: 240 });
 
-// GET  /api/auth/roles  (public — pour le formulaire d'inscription)
-router.get('/roles', authController.roles);
+// GET  /api/auth/roles  (protégé — l'auto-inscription est désactivée, SEC-10)
+router.get('/roles', verifyJWT, authController.roles);
 
 // POST /api/auth/register — désactivé : seul l'admin crée des comptes via /api/users
 router.post('/register', (_req, res) =>
@@ -33,6 +33,9 @@ router.post('/refresh', refreshLimiter, authController.refresh);
 
 // POST /api/auth/logout
 router.post('/logout', authController.logout);
+
+// POST /api/auth/logout-all  (protégé) — révoque toutes les sessions de l'utilisateur
+router.post('/logout-all', verifyJWT, authController.logoutAll);
 
 // GET  /api/auth/me  (protégé)
 router.get('/me', verifyJWT, authController.me);

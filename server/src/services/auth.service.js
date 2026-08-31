@@ -1,5 +1,6 @@
 import { prisma }          from '../db.js';
 import { hashPassword, comparePassword } from '../utils/hash.js';
+import { isStrongPassword } from '../utils/password.js';
 import { signAccess, signRefresh, verifyRefresh } from '../utils/jwt.js';
 import crypto from 'crypto';
 
@@ -67,6 +68,11 @@ export const authService = {
     const accessToken  = signAccess(payload);
     const refreshToken = signRefresh(payload);
 
+    // Purge best-effort des sessions expirées de cet utilisateur (SEC-7).
+    await prisma.session.deleteMany({
+      where: { userId: user.id, expiresAt: { lt: new Date() } },
+    });
+
     // Stocker refresh token hashé
     await prisma.session.create({
       data: {
@@ -106,16 +112,46 @@ export const authService = {
     if (!session || session.expiresAt < new Date())
       throw Object.assign(new Error('Session expirée'), { status: 401 });
 
-    const newAccessToken = signAccess({
-      id: payload.id, email: payload.email, roleId: payload.roleId,
+    // SEC-6 — l'utilisateur doit toujours exister et être actif.
+    const user = await prisma.user.findUnique({
+      where:   { id: payload.id },
+      include: { role: { select: { id: true, nom: true, permissions: true } } },
     });
+    if (!user || !user.isActive) {
+      await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
+      throw Object.assign(new Error('Compte désactivé ou introuvable'), { status: 401 });
+    }
 
-    return { accessToken: newAccessToken };
+    // SEC-7 — rotation : on révoque l'ancienne session et on en émet une nouvelle.
+    const newPayload      = { id: user.id, email: user.email, roleId: user.roleId };
+    const newAccessToken  = signAccess(newPayload);
+    const newRefreshToken = signRefresh(newPayload);
+
+    await prisma.$transaction([
+      prisma.session.delete({ where: { id: session.id } }),
+      prisma.session.create({
+        data: {
+          userId:    user.id,
+          token:     hashToken(newRefreshToken),
+          ipAddress: session.ipAddress,
+          userAgent: session.userAgent,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        },
+      }),
+    ]);
+
+    return { accessToken: newAccessToken, refreshToken: newRefreshToken, user: userPublic(user) };
   },
 
   async logout(refreshToken) {
     const hashed = hashToken(refreshToken);
     await prisma.session.deleteMany({ where: { token: hashed } });
+  },
+
+  /** SEC-7 — révoque toutes les sessions de l'utilisateur (« déconnecter partout »). */
+  async logoutAll(userId) {
+    const { count } = await prisma.session.deleteMany({ where: { userId } });
+    return { revoked: count };
   },
 
   async me(userId) {
@@ -142,8 +178,8 @@ export const authService = {
       const ok = await comparePassword(passwordActuel, user.password);
       if (!ok)
         throw Object.assign(new Error('Mot de passe actuel incorrect'), { status: 422 });
-      if (passwordNouveau.length < 8)
-        throw Object.assign(new Error('Nouveau mot de passe trop court (8 caractères min.)'), { status: 422 });
+      if (!isStrongPassword(passwordNouveau))
+        throw Object.assign(new Error('Nouveau mot de passe trop faible : 12 caractères min., avec au moins une lettre et un chiffre.'), { status: 422 });
       data.password = await hashPassword(passwordNouveau);
     }
 

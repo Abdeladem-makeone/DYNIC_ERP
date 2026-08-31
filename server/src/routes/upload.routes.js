@@ -1,49 +1,77 @@
 /**
- * Upload route — accepts a base64 data URL and returns a storable URL.
+ * Upload route — accepte un data URL base64 et renvoie une URL stockable.
  *
- * Current implementation: validates the data URL and returns it as-is.
- * The URL is stored in Company.logoUrl (Text field).
+ * Implémentation actuelle : valide le data URL (format, type MIME réel via
+ * magic-number, taille) et le renvoie tel quel. L'URL est stockée dans
+ * Company.logoUrl (champ Text).
  *
- * To upgrade to Supabase Storage:
- *   1. Add SUPABASE_URL and SUPABASE_SERVICE_KEY to .env
+ * Évolution vers un stockage objet :
+ *   1. Ajouter SUPABASE_URL / SUPABASE_SERVICE_KEY à .env
  *   2. npm install @supabase/supabase-js
- *   3. Replace the passthrough logic below with an actual bucket upload.
+ *   3. Remplacer le passthrough par un upload bucket + URL signée.
  */
 import { Router }   from 'express';
 import { verifyJWT} from '../middleware/verifyJWT.js';
+import { checkRole } from '../middleware/checkRole.js';
 
 const router = Router();
 router.use(verifyJWT);
 
-const MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_TYPES  = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+const MAX_SIZE_BYTES = 512 * 1024; // 512 Ko — largement suffisant pour un logo
+// SVG volontairement exclu : un SVG peut embarquer <script> (XSS si rendu inline).
+const ALLOWED_TYPES  = ['image/png', 'image/jpeg', 'image/webp'];
 
-router.post('/logo', (req, res) => {
+/** Vérifie que les octets correspondent réellement au type déclaré. */
+const MAGIC = {
+  'image/png': (b) =>
+    b.length > 8 &&
+    b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/jpeg': (b) =>
+    b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9,
+  'image/webp': (b) =>
+    b.length > 12 &&
+    b.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    b.subarray(8, 12).toString('ascii') === 'WEBP',
+};
+
+router.post('/logo', checkRole('parametres', 'write'), (req, res) => {
   const { data } = req.body;
 
   if (!data || typeof data !== 'string') {
-    return res.status(422).json({ error: 'Champ "data" requis (data URL base64)' });
+    return res.status(422).json({ error: 'Champ "data" requis (data URL base64).' });
   }
 
-  // Validate data URL format: data:<mime>;base64,<data>
   const match = data.match(/^data:([^;]+);base64,(.+)$/);
   if (!match) {
-    return res.status(422).json({ error: 'Format invalide — attendu : data:<mime>;base64,<data>' });
+    return res.status(422).json({ error: 'Format invalide — attendu : data:<mime>;base64,<data>.' });
   }
 
   const [, mimeType, b64] = match;
   if (!ALLOWED_TYPES.includes(mimeType)) {
-    return res.status(422).json({ error: `Type de fichier non autorisé. Types acceptés : ${ALLOWED_TYPES.join(', ')}` });
+    return res.status(422).json({
+      error: `Type non autorisé. Acceptés : PNG, JPEG, WebP.`,
+    });
   }
 
-  // Rough size check: base64 is ~4/3 of binary size
-  const estimatedBytes = Math.ceil((b64.length * 3) / 4);
-  if (estimatedBytes > MAX_SIZE_BYTES) {
-    return res.status(422).json({ error: 'Fichier trop volumineux (max 2 Mo)' });
+  let buf;
+  try {
+    buf = Buffer.from(b64, 'base64');
+  } catch {
+    return res.status(422).json({ error: 'Contenu base64 illisible.' });
   }
 
-  // Return the URL — currently the data URL itself
-  res.json({ url: data });
+  if (buf.length === 0 || buf.length > MAX_SIZE_BYTES) {
+    return res.status(422).json({ error: 'Image trop volumineuse (max 512 Ko).' });
+  }
+
+  if (!MAGIC[mimeType]?.(buf)) {
+    return res.status(422).json({
+      error: 'Le contenu du fichier ne correspond pas à une image PNG/JPEG/WebP valide.',
+    });
+  }
+
+  // Renvoie le data URL (stocké tel quel pour l'instant).
+  res.json({ url: `data:${mimeType};base64,${buf.toString('base64')}` });
 });
 
 export default router;
