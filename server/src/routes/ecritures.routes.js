@@ -26,10 +26,11 @@ function extractCode(compte) {
 
 router.get('/', checkRole('finance', 'read'), async (req, res, next) => {
   try {
-    const { journal, search, page = 1, limit = 50 } = req.query;
+    const { journal, search, sourceType, page = 1, limit = 50 } = req.query;
     const skip = (Number(page) - 1) * Number(limit);
     const where = {
       ...(journal && journal !== 'tous' ? { journal } : {}),
+      ...(sourceType ? { sourceType } : {}),
       ...(search ? {
         OR: [
           { libelle: { contains: search, mode: 'insensitive' } },
@@ -202,6 +203,15 @@ router.patch('/:id/lettrage', checkRole('finance', 'write'), async (req, res, ne
 
 router.delete('/:id', checkRole('finance', 'full'), async (req, res, next) => {
   try {
+    const ec = await prisma.ecritureComptable.findUnique({
+      where: { id: req.params.id }, select: { sourceType: true },
+    });
+    if (!ec) return res.status(404).json({ error: 'Écriture introuvable' });
+    if (ec.sourceType) {
+      return res.status(409).json({
+        error: 'Écriture générée automatiquement — annulez la pièce source (facture / paiement / avoir / dépense).',
+      });
+    }
     await prisma.ecritureComptable.delete({ where: { id: req.params.id } });
     res.status(204).end();
   } catch (e) { next(e); }

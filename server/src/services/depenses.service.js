@@ -1,4 +1,5 @@
 import { prisma } from '../db.js';
+import { comptabiliserDepense, extourneSource } from './compta.service.js';
 
 export const depensesService = {
 
@@ -51,14 +52,27 @@ export const depensesService = {
   },
 
   async remove(id) {
-    await prisma.depense.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      await extourneSource(tx, 'DEPENSE', id, { libelle: 'Suppression dépense' });
+      await tx.depense.delete({ where: { id } });
+    });
   },
 
   async approve(id) {
-    return prisma.depense.update({ where: { id }, data: { statut: 'APPROUVEE' } });
+    return prisma.$transaction(async (tx) => {
+      const d = await tx.depense.findUnique({ where: { id } });
+      if (!d) throw Object.assign(new Error('Dépense introuvable'), { status: 404 });
+      const updated = await tx.depense.update({ where: { id }, data: { statut: 'APPROUVEE' } });
+      await comptabiliserDepense(tx, d);
+      return updated;
+    });
   },
 
   async reject(id) {
-    return prisma.depense.update({ where: { id }, data: { statut: 'REJETEE' } });
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.depense.update({ where: { id }, data: { statut: 'REJETEE' } });
+      await extourneSource(tx, 'DEPENSE', id, { libelle: 'Rejet dépense' });
+      return updated;
+    });
   },
 };

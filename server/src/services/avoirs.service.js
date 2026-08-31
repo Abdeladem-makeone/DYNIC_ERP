@@ -2,6 +2,7 @@ import { prisma } from '../db.js';
 import { Decimal } from '@prisma/client/runtime/library';
 import { nextNumero } from '../utils/reference.js';
 import { restituerStockAvoir, reprendreStockAvoir } from './stockMvt.service.js';
+import { comptabiliserAvoir, extourneSource } from './compta.service.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -198,6 +199,7 @@ export const avoirsService = {
 
       await restituerStockAvoir(tx, { ...avoir, stockRestitue: false });
       await imputerSurFacture(tx, avoir);
+      await comptabiliserAvoir(tx, avoir);
 
       return tx.avoir.findUnique({ where: { id: avoir.id }, include: INCLUDE });
     });
@@ -208,7 +210,8 @@ export const avoirsService = {
     const a = await prisma.avoir.findUnique({
       where:  { id },
       select: {
-        id: true, statut: true, numero: true, factureId: true, total: true, stockRestitue: true,
+        id: true, statut: true, numero: true, factureId: true, date: true,
+        total: true, sousTotal: true, montantTva: true, stockRestitue: true,
         lignes: { select: { produitId: true, quantite: true } },
       },
     });
@@ -218,7 +221,8 @@ export const avoirsService = {
     return prisma.$transaction(async (tx) => {
       await tx.avoir.update({ where: { id }, data: { statut: 'EMIS' } });
       await restituerStockAvoir(tx, a);
-      await imputerSurFacture(tx, { ...a, total: a.total });
+      await imputerSurFacture(tx, a);
+      await comptabiliserAvoir(tx, a);
       return tx.avoir.findUnique({ where: { id }, include: INCLUDE });
     });
   },
@@ -247,6 +251,7 @@ export const avoirsService = {
         await tx.avoir.update({ where: { id }, data: { ...champs, statut: 'ANNULE' } });
         if (a.stockRestitue)                       await reprendreStockAvoir(tx, { ...a, stockRestitue: true });
         if (!new Decimal(a.montantImpute).eq(0))   await desimputerFacture(tx, a);
+        await extourneSource(tx, 'AVOIR', id, { libelle: `Annulation avoir ${a.numero}` });
         return tx.avoir.findUnique({ where: { id }, include: INCLUDE });
       });
     }

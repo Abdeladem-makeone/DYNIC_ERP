@@ -3,6 +3,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { createNotif, getAdminUserIds } from '../utils/notif.js';
 import { nextNumero } from '../utils/reference.js';
 import { engagerVenteFacture, annulerVenteFacture } from './stockMvt.service.js';
+import { comptabiliserFacture, comptabiliserPaiement, extourneSource } from './compta.service.js';
 
 // Une facture « confirmée » (≠ brouillon, ≠ annulée) engage le stock.
 const estConfirmee = (s) => s !== 'BROUILLON' && s !== 'ANNULEE';
@@ -80,9 +81,10 @@ export const facturesService = {
         include: { lignes: true, client: { select: { id: true, nom: true } } },
       });
 
-      // ── Engagement du stock si la facture naît confirmée (LOG-2/3) ─────────
+      // ── Engagement du stock + comptabilisation si la facture naît confirmée ─
       if (isConfirmed) {
         await engagerVenteFacture(tx, { ...facture, stockEngage: false });
+        await comptabiliserFacture(tx, facture);
       }
 
       return facture;
@@ -93,7 +95,8 @@ export const facturesService = {
     const existing = await prisma.facture.findUnique({
       where:  { id },
       select: {
-        id: true, statut: true, numero: true, montantPaye: true, total: true, stockEngage: true,
+        id: true, statut: true, numero: true, montantPaye: true,
+        total: true, sousTotal: true, montantTva: true, date: true, stockEngage: true,
         client: { select: { nom: true } },
         lignes: { select: { produitId: true, quantite: true } },
       },
@@ -116,13 +119,19 @@ export const facturesService = {
     const updated = await prisma.$transaction(async (tx) => {
       const u = await tx.facture.update({ where: { id }, data });
 
-      // LOG-3 — brouillon → confirmé : on engage le stock.
+      // LOG-3 — brouillon → confirmé : stock engagé + pièce comptable (VT).
       if (entreEnConfirme && !existing.stockEngage) {
         await engagerVenteFacture(tx, { ...existing, stockEngage: false });
       }
-      // LOG-4 — → ANNULEE : on restitue le stock (si engagé).
+      if (entreEnConfirme) {
+        await comptabiliserFacture(tx, existing);
+      }
+      // LOG-4 — → ANNULEE : restitution du stock + extourne comptable.
       if (passeEnAnnule && existing.stockEngage) {
         await annulerVenteFacture(tx, { ...existing, stockEngage: true });
+      }
+      if (passeEnAnnule) {
+        await extourneSource(tx, 'FACTURE', id, { libelle: `Annulation facture ${existing.numero}` });
       }
       return u;
     });
@@ -161,6 +170,7 @@ export const facturesService = {
       if (f.stockEngage) {
         await annulerVenteFacture(tx, { ...f, stockEngage: true });
       }
+      await extourneSource(tx, 'FACTURE', id, { libelle: `Suppression facture ${f.numero}` });
       await tx.facture.delete({ where: { id } });
     });
   },
@@ -178,7 +188,8 @@ export const facturesService = {
       const f = await tx.facture.findUnique({
         where:  { id: factureId },
         select: {
-          id: true, statut: true, numero: true, total: true, montantPaye: true, stockEngage: true,
+          id: true, statut: true, numero: true, date: true,
+          total: true, sousTotal: true, montantTva: true, montantPaye: true, stockEngage: true,
           lignes: { select: { produitId: true, quantite: true } },
         },
       });
@@ -218,6 +229,11 @@ export const facturesService = {
       if (estConfirmee(statut) && !f.stockEngage) {
         await engagerVenteFacture(tx, { ...f, stockEngage: false });
       }
+      // Comptabilisation : la facture (idempotent) puis l'encaissement.
+      if (estConfirmee(statut)) {
+        await comptabiliserFacture(tx, f);
+      }
+      await comptabiliserPaiement(tx, { paiement, facture: f });
 
       return { facture: updated, paiement };
     });
@@ -228,6 +244,7 @@ export const facturesService = {
       const p = await tx.paiement.findUnique({ where: { id: paiementId } });
       if (!p) throw Object.assign(new Error('Paiement introuvable'), { status: 404 });
 
+      await extourneSource(tx, 'PAIEMENT', paiementId, { libelle: 'Annulation règlement' });
       await tx.paiement.delete({ where: { id: paiementId } });
 
       const agg = await tx.paiement.aggregate({

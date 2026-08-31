@@ -715,12 +715,19 @@ model EcritureComptable {
   credit   Decimal? @db.Decimal(14, 2)
   lettrage String?  // lettre d'affectation (A, B, C…) pour le lettrage grand-livre
 
+  /// Phase 6 (M1) — pièce comptable d'origine + traçabilité de la source.
+  /// `sourceType`/`sourceId` garantissent l'idempotence (une opération = une pièce).
+  pieceRef   String?
+  sourceType String?
+  sourceId   String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([date])
   @@index([journal])
   @@index([compte])
+  @@index([sourceType, sourceId])
   @@map("ecritures_comptables")
 }
 
