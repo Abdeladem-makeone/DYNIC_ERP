@@ -25,6 +25,12 @@ router.delete('/:id/paiements/:paiementId', checkRole('finance', 'write'), factu
 // POST /api/factures/:id/avoir — émettre un avoir depuis la facture (M2, LOG-4)
 router.post('/:id/avoir', checkRole('finance', 'write'), validate(avoirFromFactureSchema), avoirsController.createFromFacture);
 
+// POST /api/factures/relancer — passe en revue les factures échues (M13)
+router.post('/relancer', checkRole('finance', 'write'), facturesController.relancer);
+
+// POST /api/factures/:id/envoyer — email au client (PDF joint), BROUILLON → ENVOYEE
+router.post('/:id/envoyer', checkRole('finance', 'write'), facturesController.envoyer);
+
 // DELETE /api/factures/:id — supprimer une facture (sans paiements)
 router.delete('/:id', checkRole('finance', 'write'), facturesController.remove);
 

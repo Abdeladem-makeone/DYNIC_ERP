@@ -19,6 +19,9 @@ router.delete('/:id', checkRole('crm', 'write'), devisController.remove);
 // POST /api/devis/:id/convertir → crée une commande
 router.post('/:id/convertir', checkRole('crm', 'write'), devisController.convertToCommande);
 
+// POST /api/devis/:id/envoyer → email au client (PDF joint), statut → ENVOYE
+router.post('/:id/envoyer', checkRole('crm', 'write'), devisController.envoyer);
+
 // GET /api/devis/:id/pdf — télécharger le devis en PDF
 router.get('/:id/pdf', checkRole('crm', 'read'), pdfController.devis);
 

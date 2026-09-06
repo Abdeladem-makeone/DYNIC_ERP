@@ -28,7 +28,7 @@ import { toast } from "@/components/ui/sonner";
 interface DevisAPI {
   id: string;
   numero: string;
-  client: { id: string; nom: string; adresse?: string | null; ville?: string | null; ice?: string | null; if_fiscal?: string | null; telephone?: string | null };
+  client: { id: string; nom: string; email?: string | null; adresse?: string | null; ville?: string | null; ice?: string | null; if_fiscal?: string | null; telephone?: string | null };
   objet: string | null;
   date: string;
   validite: string | null;
@@ -36,6 +36,7 @@ interface DevisAPI {
   total: number;
   notes: string | null;
   remiseGlobal?: number | string | null;
+  envoyeLe?: string | null;
   lignes?: LigneAPI[];
   commandeId?: string | null;
   commandes?: { id: string; numero: string }[];
@@ -264,6 +265,12 @@ export default function DevisPage() {
       invalidate();
       navigate("/vente/commandes");
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const envoyerMut = useMutation({
+    mutationFn: (id: string) => apiPost(`/api/devis/${id}/envoyer`, {}),
+    onSuccess: () => { toast.success("Devis envoyé par email"); invalidate(); },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -516,10 +523,11 @@ export default function DevisPage() {
             </button>
           }
         >
-          {d.statut !== "ENVOYE" && d.statut !== "ACCEPTE" && d.statut !== "REFUSE" && (
+          {d.statut !== "ACCEPTE" && d.statut !== "REFUSE" && (
             <Button size="sm" variant="outline" className="gap-1.5"
-              onClick={() => { statutMut.mutate({ id: d.id, s: "ENVOYE" }); toast.success("Marqué envoyé"); }}>
-              <Send size={13} /> Envoyer
+              onClick={() => envoyerMut.mutate(d.id)} disabled={envoyerMut.isPending}
+              title={d.client.email ? `Envoyer à ${d.client.email}` : "Le client n'a pas d'email"}>
+              <Send size={13} /> {d.envoyeLe ? "Renvoyer" : "Envoyer"} par email
             </Button>
           )}
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(d)}>
@@ -670,8 +678,10 @@ export default function DevisPage() {
                         <button onClick={() => openDetail(d)} title="Voir" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><Eye size={14} /></button>
                         <button onClick={() => downloadPdf(d.id, d.numero)} title="Télécharger PDF" className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors"><FileDown size={14} /></button>
                         <button onClick={() => openEdit(d)} title="Modifier" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Pencil size={14} /></button>
-                        {d.statut !== "ENVOYE" && d.statut !== "ACCEPTE" && d.statut !== "REFUSE" && (
-                          <button onClick={() => { statutMut.mutate({ id: d.id, s: "ENVOYE" }); toast.success("Envoyé"); }} title="Envoyer" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-info transition-colors"><Send size={14} /></button>
+                        {d.statut !== "ACCEPTE" && d.statut !== "REFUSE" && (
+                          <button onClick={() => envoyerMut.mutate(d.id)} disabled={envoyerMut.isPending}
+                            title={d.envoyeLe ? `Renvoyer par email (envoyé le ${d.envoyeLe.slice(0, 10)})` : "Envoyer par email"}
+                            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-info transition-colors"><Send size={14} /></button>
                         )}
                         {(d.statut === "BROUILLON" || d.statut === "ENVOYE") && (
                           <button onClick={() => { statutMut.mutate({ id: d.id, s: "ACCEPTE" }); toast.success("Accepté"); }} title="Accepter" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-success transition-colors"><CheckCircle size={14} /></button>

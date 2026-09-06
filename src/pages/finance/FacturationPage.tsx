@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { apiGet, apiFetch } from "@/lib/api";
 import {
   CreditCard, CheckCircle, AlertCircle, Clock, Plus, Eye,
-  Pencil, Banknote, ChevronDown, ChevronUp, ArrowLeft, Download, FileDown, Trash2, Check, FileMinus,
+  Pencil, Banknote, ChevronDown, ChevronUp, ArrowLeft, Download, FileDown, Trash2, Check, FileMinus, Send,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -61,7 +61,8 @@ interface Facture {
   echeance?: string;
   statut: string;     // DB enum
   notes?: string;
-  client: { id: string; nom: string; adresse?: string | null; ville?: string | null; ice?: string | null; if_fiscal?: string | null; telephone?: string | null };
+  envoyeLe?: string | null;
+  client: { id: string; nom: string; email?: string | null; adresse?: string | null; ville?: string | null; ice?: string | null; if_fiscal?: string | null; telephone?: string | null };
   paiements?: Paiement[];
   lignes?: LigneDB[];
 }
@@ -385,6 +386,14 @@ export default function FacturationPage() {
   const location = useLocation();
   const fromCmd = location.state as { fromCommande?: string; client?: string; clientId?: string; objet?: string; lignes?: Ligne[]; montantTTC?: number } | null;
   const queryClient = useQueryClient();
+
+  const envoyerFacture = async (id: string, numero: string) => {
+    const res = await apiFetch(`/api/factures/${id}/envoyer`, { method: "POST", body: "{}" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) { toast.error(body.error ?? "Échec de l'envoi"); return; }
+    toast.success(`Facture ${numero} envoyée par email`);
+    queryClient.invalidateQueries({ queryKey: ["factures"] });
+  };
 
   const emettreAvoir = async (id: string, numero: string) => {
     const motif = window.prompt(`Émettre un avoir total pour la facture ${numero} ?\n\nMotif (facultatif) :`, "");
@@ -779,6 +788,13 @@ export default function FacturationPage() {
                         <button onClick={() => downloadPdf(f.id, f.numero)} className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors" title="Télécharger PDF">
                           <FileDown size={14} />
                         </button>
+                        {f.statut !== "ANNULEE" && (
+                          <button onClick={() => envoyerFacture(f.id, f.numero)}
+                            className="p-1.5 rounded hover:bg-info/10 text-muted-foreground hover:text-info transition-colors"
+                            title={f.envoyeLe ? `Renvoyer par email (envoyée le ${f.envoyeLe.slice(0, 10)})` : "Envoyer par email"}>
+                            <Send size={14} />
+                          </button>
+                        )}
                         <button onClick={() => openEdit(f)} className="p-1.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors" title="Modifier">
                           <Pencil size={14} />
                         </button>

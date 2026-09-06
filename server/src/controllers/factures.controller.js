@@ -1,4 +1,6 @@
 import { facturesService } from '../services/factures.service.js';
+import { envoiService } from '../services/envoi.service.js';
+import { runRelances } from '../jobs/relances.js';
 
 export const facturesController = {
 
@@ -50,6 +52,19 @@ export const facturesController = {
     try {
       await facturesService.remove(req.params.id);
       res.status(204).end();
+    } catch (e) { next(e); }
+  },
+
+  async envoyer(req, res, next) {
+    try {
+      res.json(await envoiService.envoyerFacture(req.params.id));
+    } catch (e) { next(e); }
+  },
+
+  // POST /api/factures/relancer — déclenche un passage de relances (ops / cron).
+  async relancer(req, res, next) {
+    try {
+      res.json(await runRelances());
     } catch (e) { next(e); }
   },
 };

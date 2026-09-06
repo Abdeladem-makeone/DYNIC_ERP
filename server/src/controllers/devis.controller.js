@@ -1,4 +1,5 @@
 import { devisService } from '../services/devis.service.js';
+import { envoiService } from '../services/envoi.service.js';
 
 export const devisController = {
 
@@ -41,6 +42,12 @@ export const devisController = {
   async convertToCommande(req, res, next) {
     try {
       res.status(201).json(await devisService.convertToCommande(req.params.id));
+    } catch (e) { next(e); }
+  },
+
+  async envoyer(req, res, next) {
+    try {
+      res.json(await envoiService.envoyerDevis(req.params.id));
     } catch (e) { next(e); }
   },
 };
