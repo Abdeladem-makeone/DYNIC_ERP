@@ -15,19 +15,27 @@ router.use(checkRole('parametres', 'full'));
 
 const BACKUP_VERSION = '1.0';
 
-// Ordre d'export (respecte les dépendances FK)
+// Ordre d'export (respecte les dépendances FK). Exclut volontairement les
+// données runtime/logs : session, notification, activityLog, auditLog, kpi*.
 const EXPORT_ORDER = [
   'role', 'user', 'company',
-  'planComptable',
+  'planComptable', 'documentCounter',
   'client', 'fournisseur', 'produit',
-  'stock', 'mouvementStock',
+  'matierePremiere', 'matiereVariante',
+  'fournisseurProduit', 'produitComposition', 'gammeEtape',
+  'stock', 'mouvementStock', 'stockConfig', 'stockEnAttente',
+  'stockMatiere', 'mouvementMatiere',
+  'inventaire', 'ligneInventaire',
   'devis', 'ligneDevis',
   'commande', 'ligneCommande',
   'facture', 'ligneFacture', 'paiement',
+  'avoir', 'ligneAvoir',
   'depense', 'ecritureComptable',
   'achat', 'ligneAchat',
+  'factureFournisseur', 'ligneFactureFournisseur', 'paiementFournisseur',
+  'commandeReappro', 'ligneReappro', 'alerteReappro',
   'ordreFabrication',
-  'employe', 'presence',
+  'employe', 'presence', 'contrat', 'demandeConge', 'soldeConge',
   'opportunite', 'rendezVous',
   'intervention', 'supportTicket',
   'projet', 'tache', 'temps',
@@ -44,6 +52,7 @@ const INSERT_ORDER = [
   'role',
   'company',
   'planComptable',
+  'documentCounter',
   'client',
   'fournisseur',
   'produit',
@@ -51,9 +60,24 @@ const INSERT_ORDER = [
   'user',
   // Employe dépend de role (DOIT être avant depense, supportTicket, intervention, projet…)
   'employe',
-  // Stock dépend de produit
+  'contrat',        // → employe
+  'demandeConge',   // → employe
+  'soldeConge',     // → employe
+  // Matières & nomenclatures
+  'matierePremiere',      // → fournisseur (opt)
+  'matiereVariante',      // → matierePremiere, fournisseur (opt)
+  'fournisseurProduit',   // → fournisseur, produit
+  'produitComposition',   // → produit, matierePremiere
+  'gammeEtape',           // → produit
+  // Stock dépend de produit / matières
   'stock',
   'mouvementStock',
+  'stockConfig',
+  'stockEnAttente',
+  'stockMatiere',         // → matierePremiere / matiereVariante
+  'mouvementMatiere',     // → stockMatiere
+  'inventaire',           // → user (opt)
+  'ligneInventaire',      // → inventaire, produit
   // Ventes
   'opportunite',
   'rendezVous',
@@ -64,6 +88,12 @@ const INSERT_ORDER = [
   // Achats
   'achat',          // → fournisseur
   'ligneAchat',     // → achat, produit
+  'factureFournisseur',       // → fournisseur (opt), achat (opt)
+  'ligneFactureFournisseur',  // → factureFournisseur
+  'paiementFournisseur',      // → factureFournisseur
+  'commandeReappro',    // → fournisseur
+  'ligneReappro',       // → commandeReappro
+  'alerteReappro',      // → produit
   'ordreFabrication',
   'ecritureComptable',
   // Support (employe déjà inséré)
@@ -80,6 +110,8 @@ const INSERT_ORDER = [
   'facture',        // → client, commande (opt), projet (opt)
   'ligneFacture',   // → facture, produit
   'paiement',       // → facture
+  'avoir',          // → client, facture (opt)
+  'ligneAvoir',     // → avoir, produit (opt)
   // Fichiers
   'fichier',
 ];

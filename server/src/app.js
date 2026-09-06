@@ -75,10 +75,17 @@ export const createApp = () => {
   const allowed = (process.env.ALLOWED_ORIGINS || 'http://localhost:3001')
     .split(',').map(o => o.trim());
 
+  // En dev uniquement : accepter n'importe quelle origine du réseau local privé
+  // (localhost, 10.x, 192.168.x, 172.16–31.x) sur n'importe quel port, pour que
+  // les autres postes du LAN puissent se connecter à `npm run dev`.
+  const isProd = process.env.NODE_ENV === 'production';
+  const LAN_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3})(?::\d+)?$/;
+
   app.use(cors({
     origin:      (origin, cb) => {
       // Correspondance EXACTE — `startsWith` laissait passer http://localhost:3001.evil.com
       if (!origin || allowed.includes(origin)) return cb(null, true);
+      if (!isProd && LAN_ORIGIN.test(origin)) return cb(null, true);
       cb(new Error(`CORS bloqué : ${origin}`));
     },
     credentials: true,
