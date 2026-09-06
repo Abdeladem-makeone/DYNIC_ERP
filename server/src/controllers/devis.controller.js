@@ -50,4 +50,16 @@ export const devisController = {
       res.json(await envoiService.envoyerDevis(req.params.id));
     } catch (e) { next(e); }
   },
+
+  async envoyerWhatsApp(req, res, next) {
+    try {
+      res.json(await envoiService.envoyerDevisWhatsApp(req.params.id));
+    } catch (e) { next(e); }
+  },
+
+  async lienWhatsApp(req, res, next) {
+    try {
+      res.json(await envoiService.lienWhatsApp('devis', req.params.id));
+    } catch (e) { next(e); }
+  },
 };

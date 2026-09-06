@@ -27,6 +27,9 @@ const DEFAULTS = {
   smtpUser:  '',
   smtpPass:  '',
   smtpActif: false,
+  whatsappActif:   false,
+  whatsappPhoneId: '',
+  whatsappToken:   '',
   tauxDevises: [
     { code: 'EUR', taux: 10.85 },
     { code: 'USD', taux: 10.00 },
@@ -40,6 +43,7 @@ const ALLOWED = [
   'devise', 'formatMontant', 'tauxTva', 'tauxDevises',
   'mentionsDevis', 'mentionsFacture',
   'smtpHost', 'smtpPort', 'smtpUser', 'smtpPass', 'smtpActif',
+  'whatsappActif', 'whatsappPhoneId', 'whatsappToken',
 ];
 
 export const companyService = {
@@ -48,11 +52,12 @@ export const companyService = {
     if (!company) return DEFAULTS;
     // Ne jamais renvoyer le mot de passe SMTP en clair — tous les utilisateurs
     // authentifiés peuvent lire /api/company. On expose seulement un booléen.
-    const { smtpPass, ...safe } = company;
+    const { smtpPass, whatsappToken, ...safe } = company;
     return {
       ...safe,
       tauxDevises: safe.tauxDevises ?? DEFAULTS.tauxDevises,
       smtpPassDefini: Boolean(smtpPass),
+      whatsappTokenDefini: Boolean(whatsappToken),
     };
   },
 
@@ -60,8 +65,10 @@ export const companyService = {
     const clean = Object.fromEntries(
       Object.entries(data).filter(([k]) => ALLOWED.includes(k))
     );
-    // GET ne renvoie plus smtpPass : un PUT sans nouvelle valeur ne doit pas l'effacer.
+    // GET ne renvoie ni smtpPass ni whatsappToken : un PUT sans nouvelle valeur
+    // ne doit pas les effacer.
     if (clean.smtpPass === '' || clean.smtpPass == null) delete clean.smtpPass;
+    if (clean.whatsappToken === '' || clean.whatsappToken == null) delete clean.whatsappToken;
 
     const existing = await prisma.company.findFirst();
     if (existing) {

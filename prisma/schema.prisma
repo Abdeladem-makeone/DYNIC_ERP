@@ -367,6 +367,11 @@ model Company {
   smtpPass   String?
   smtpActif  Boolean @default(false)
 
+  // Intégrations — WhatsApp (Meta Cloud API)
+  whatsappActif   Boolean @default(false)
+  whatsappPhoneId String?          // Phone Number ID de l'API Cloud
+  whatsappToken   String? @db.Text // token permanent (jamais renvoyé en clair)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

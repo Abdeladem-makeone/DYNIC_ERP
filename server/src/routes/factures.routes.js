@@ -32,6 +32,10 @@ router.post('/relancer', checkRole('finance', 'write'), facturesController.relan
 // POST /api/factures/:id/envoyer — email au client (PDF joint), BROUILLON → ENVOYEE
 router.post('/:id/envoyer', checkRole('finance', 'write'), facturesController.envoyer);
 
+// WhatsApp — envoi du PDF via l'API Cloud, ou lien wa.me pré-rempli (sans config)
+router.post('/:id/whatsapp',      checkRole('finance', 'write'), facturesController.envoyerWhatsApp);
+router.get('/:id/whatsapp-lien',  checkRole('finance', 'read'),  facturesController.lienWhatsApp);
+
 // DELETE /api/factures/:id — supprimer une facture (sans paiements)
 router.delete('/:id', checkRole('finance', 'write'), facturesController.remove);
 

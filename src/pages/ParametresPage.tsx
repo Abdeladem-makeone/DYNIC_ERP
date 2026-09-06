@@ -26,6 +26,7 @@ interface Company {
   tauxTva: { label: string; value: string; actif: boolean }[];
   mentionsDevis: string; mentionsFacture: string;
   smtpHost: string; smtpPort: string; smtpUser: string; smtpPass: string; smtpActif: boolean;
+  whatsappActif: boolean; whatsappPhoneId: string; whatsappTokenDefini?: boolean;
 }
 
 interface UserRow {
@@ -383,6 +384,7 @@ function SectionIntegrations() {
   const { data: company, isLoading } = useQuery<Company>({ queryKey: ["company"], queryFn: () => apiGet("/api/company") });
 
   const [smtp, setSmtp] = useState({ host: "", port: "587", user: "", pass: "", actif: false });
+  const [wa, setWa] = useState({ actif: false, phoneId: "", token: "" });
 
   useEffect(() => {
     if (!company) return;
@@ -393,6 +395,7 @@ function SectionIntegrations() {
       pass:  "",        // never pre-fill password from API
       actif: company.smtpActif ?? false,
     });
+    setWa({ actif: company.whatsappActif ?? false, phoneId: company.whatsappPhoneId ?? "", token: "" });
   }, [company]);
 
   const mut = useMutation({
@@ -401,8 +404,11 @@ function SectionIntegrations() {
       smtpUser: smtp.user,
       ...(smtp.pass ? { smtpPass: smtp.pass } : {}),
       smtpActif: smtp.actif,
+      whatsappActif: wa.actif,
+      whatsappPhoneId: wa.phoneId,
+      ...(wa.token ? { whatsappToken: wa.token } : {}),
     }),
-    onSuccess: () => { toast.success("Configuration email enregistrée"); qc.invalidateQueries({ queryKey: ["company"] }); },
+    onSuccess: () => { toast.success("Configuration enregistrée"); qc.invalidateQueries({ queryKey: ["company"] }); },
     onError:   (e: Error) => toast.error(e.message),
   });
 
@@ -450,19 +456,42 @@ function SectionIntegrations() {
         )}
       </div>
 
-      {/* WhatsApp */}
-      <div className="border rounded-xl p-4 opacity-60">
+      {/* WhatsApp — Meta Cloud API */}
+      <div className="border rounded-xl p-4 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center">
               <MessageSquare size={15} className="text-emerald-500" />
             </div>
             <div>
-              <p className="text-sm font-medium">WhatsApp Business</p>
-              <p className="text-xs text-muted-foreground">Envoi de notifications clients via WhatsApp</p>
+              <p className="text-sm font-medium">WhatsApp Business (API Cloud)</p>
+              <p className="text-xs text-muted-foreground">Envoi des devis / factures et relances par WhatsApp</p>
             </div>
           </div>
-          <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full font-medium">Bientôt</span>
+          <Switch checked={wa.actif} onCheckedChange={v => setWa(s => ({ ...s, actif: v }))} />
+        </div>
+        {wa.actif && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div className="space-y-1">
+              <Label>Phone Number ID</Label>
+              <Input placeholder="1234567890" value={wa.phoneId} onChange={e => setWa(s => ({ ...s, phoneId: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <Label>Token permanent {company?.whatsappTokenDefini && <span className="text-xs text-muted-foreground">(défini — laisser vide pour conserver)</span>}</Label>
+              <Input type="password" placeholder="EAAG…" value={wa.token} onChange={e => setWa(s => ({ ...s, token: e.target.value }))} />
+            </div>
+            <p className="sm:col-span-2 text-xs text-muted-foreground">
+              Depuis Meta for Developers → WhatsApp → API Setup : « Phone number ID » et un token permanent (System User).
+              Sans configuration, le bouton WhatsApp ouvre un lien <code>wa.me</code> pré-rempli.
+            </p>
+          </div>
+        )}
+        <div className="flex justify-end pt-1">
+          <Button size="sm" variant={wa.actif ? "default" : "outline"} disabled={mut.isPending}
+            onClick={() => mut.mutate()} className="gap-1.5">
+            {mut.isPending ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle size={13} />}
+            Enregistrer
+          </Button>
         </div>
       </div>
 

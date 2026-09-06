@@ -22,6 +22,10 @@ router.post('/:id/convertir', checkRole('crm', 'write'), devisController.convert
 // POST /api/devis/:id/envoyer → email au client (PDF joint), statut → ENVOYE
 router.post('/:id/envoyer', checkRole('crm', 'write'), devisController.envoyer);
 
+// WhatsApp — envoi du PDF via l'API Cloud, ou lien wa.me pré-rempli (sans config)
+router.post('/:id/whatsapp',      checkRole('crm', 'write'), devisController.envoyerWhatsApp);
+router.get('/:id/whatsapp-lien',  checkRole('crm', 'read'),  devisController.lienWhatsApp);
+
 // GET /api/devis/:id/pdf — télécharger le devis en PDF
 router.get('/:id/pdf', checkRole('crm', 'read'), pdfController.devis);
 

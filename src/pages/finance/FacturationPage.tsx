@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { apiGet, apiFetch } from "@/lib/api";
 import {
   CreditCard, CheckCircle, AlertCircle, Clock, Plus, Eye,
-  Pencil, Banknote, ChevronDown, ChevronUp, ArrowLeft, Download, FileDown, Trash2, Check, FileMinus, Send,
+  Pencil, Banknote, ChevronDown, ChevronUp, ArrowLeft, Download, FileDown, Trash2, Check, FileMinus, Send, MessageCircle,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -405,6 +405,17 @@ export default function FacturationPage() {
     if (!res.ok) { toast.error(body.error ?? "Échec de l'envoi"); return; }
     toast.success(`Facture ${numero} envoyée par email`);
     invalidateFactures();
+  };
+
+  const whatsappFacture = async (id: string, numero: string) => {
+    const res = await apiFetch(`/api/factures/${id}/whatsapp`, { method: "POST", body: "{}" });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) { toast.success(`Facture ${numero} envoyée par WhatsApp`); invalidateFactures(); return; }
+    // WhatsApp non configuré → repli sur un lien wa.me pré-rempli
+    const lien = await apiFetch(`/api/factures/${id}/whatsapp-lien`);
+    const lb = await lien.json().catch(() => ({}));
+    if (lien.ok && lb.lien) { window.open(lb.lien, "_blank", "noopener"); return; }
+    toast.error(body.error ?? lb.error ?? "Échec de l'envoi WhatsApp");
   };
 
   const emettreAvoir = async (id: string, numero: string) => {
@@ -870,6 +881,13 @@ export default function FacturationPage() {
                             className="p-1.5 rounded hover:bg-info/10 text-muted-foreground hover:text-info transition-colors"
                             title={f.envoyeLe ? `Renvoyer par email (envoyée le ${f.envoyeLe.slice(0, 10)})` : "Envoyer par email"}>
                             <Send size={14} />
+                          </button>
+                        )}
+                        {f.statut !== "ANNULEE" && (
+                          <button onClick={() => whatsappFacture(f.id, f.numero)}
+                            className="p-1.5 rounded hover:bg-success/10 text-muted-foreground hover:text-success transition-colors"
+                            title="Envoyer par WhatsApp">
+                            <MessageCircle size={14} />
                           </button>
                         )}
                         <button onClick={() => openEdit(f)} className="p-1.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors" title="Modifier">

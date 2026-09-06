@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Eye, Pencil, ArrowLeft, Send, CheckCircle, XCircle,
+  Eye, Pencil, ArrowLeft, Send, CheckCircle, XCircle, MessageCircle,
   ShoppingCart, Download, FileText, Trash2, FileDown, Check,
 } from "lucide-react";
 import { ClientSelector } from "@/components/forms/ClientSelector";
@@ -276,6 +276,16 @@ export default function DevisPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const whatsappDevis = async (id: string) => {
+    const res = await apiFetch(`/api/devis/${id}/whatsapp`, { method: "POST", body: "{}" });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) { toast.success("Devis envoyé par WhatsApp"); invalidate(); return; }
+    const lien = await apiFetch(`/api/devis/${id}/whatsapp-lien`);
+    const lb = await lien.json().catch(() => ({}));
+    if (lien.ok && lb.lien) { window.open(lb.lien, "_blank", "noopener"); return; }
+    toast.error(body.error ?? lb.error ?? "Échec de l'envoi WhatsApp");
+  };
+
   // ── Navigation ───────────────────────────────────────────────────────────────
 
   const goList = () => {
@@ -532,6 +542,13 @@ export default function DevisPage() {
               <Send size={13} /> {d.envoyeLe ? "Renvoyer" : "Envoyer"} par email
             </Button>
           )}
+          {d.statut !== "REFUSE" && (
+            <Button size="sm" variant="outline" className="gap-1.5 text-success hover:text-success"
+              onClick={() => whatsappDevis(d.id)}
+              title={d.client.telephone ? `WhatsApp — ${d.client.telephone}` : "Le client n'a pas de numéro"}>
+              <MessageCircle size={13} /> WhatsApp
+            </Button>
+          )}
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(d)}>
             <Pencil size={13} /> Modifier
           </Button>
@@ -684,6 +701,10 @@ export default function DevisPage() {
                           <button onClick={() => envoyerMut.mutate(d.id)} disabled={envoyerMut.isPending}
                             title={d.envoyeLe ? `Renvoyer par email (envoyé le ${d.envoyeLe.slice(0, 10)})` : "Envoyer par email"}
                             className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-info transition-colors"><Send size={14} /></button>
+                        )}
+                        {d.statut !== "REFUSE" && (
+                          <button onClick={() => whatsappDevis(d.id)} title="Envoyer par WhatsApp"
+                            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-success transition-colors"><MessageCircle size={14} /></button>
                         )}
                         {(d.statut === "BROUILLON" || d.statut === "ENVOYE") && (
                           <button onClick={() => { statutMut.mutate({ id: d.id, s: "ACCEPTE" }); toast.success("Accepté"); }} title="Accepter" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-success transition-colors"><CheckCircle size={14} /></button>

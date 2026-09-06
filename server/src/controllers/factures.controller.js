@@ -67,6 +67,18 @@ export const facturesController = {
     } catch (e) { next(e); }
   },
 
+  async envoyerWhatsApp(req, res, next) {
+    try {
+      res.json(await envoiService.envoyerFactureWhatsApp(req.params.id));
+    } catch (e) { next(e); }
+  },
+
+  async lienWhatsApp(req, res, next) {
+    try {
+      res.json(await envoiService.lienWhatsApp('facture', req.params.id));
+    } catch (e) { next(e); }
+  },
+
   // POST /api/factures/relancer — déclenche un passage de relances (ops / cron).
   async relancer(req, res, next) {
     try {

@@ -21,7 +21,7 @@ export async function runRelances(now = new Date()) {
       statut:   { in: STATUTS_RELANCABLES },
       echeance: { lt: now },
     },
-    include: { client: { select: { nom: true, email: true } } },
+    include: { client: { select: { nom: true, email: true, telephone: true } } },
   });
 
   const adminIds = await getAdminUserIds();
@@ -43,6 +43,9 @@ export async function runRelances(now = new Date()) {
 
     if (f.client?.email) {
       try { await envoiService.relancerFacture(f.id); } catch { /* email best-effort */ }
+    }
+    if (f.client?.telephone) {
+      try { await envoiService.relancerFactureWhatsApp(f.id); } catch { /* WhatsApp best-effort (non configuré, etc.) */ }
     }
 
     await prisma.facture.update({

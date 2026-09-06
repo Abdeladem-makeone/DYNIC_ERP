@@ -22,11 +22,18 @@ const companySchema = z.object({
   })).optional(),
   mentionsDevis:   z.string().max(2000).optional(),
   mentionsFacture: z.string().max(2000).optional(),
+  tauxDevises:     z.array(z.object({
+    code: z.string().min(3).max(3),
+    taux: z.union([z.number().positive(), z.string()]),
+  })).optional(),
   smtpHost:  z.string().max(200).optional().or(z.literal('')),
   smtpPort:  z.string().max(10).optional(),
   smtpUser:  z.string().max(200).optional().or(z.literal('')),
   smtpPass:  z.string().max(200).optional().or(z.literal('')),
   smtpActif: z.boolean().optional(),
+  whatsappActif:   z.boolean().optional(),
+  whatsappPhoneId: z.string().max(60).optional().or(z.literal('')),
+  whatsappToken:   z.string().max(500).optional().or(z.literal('')),
 }).partial();
 
 export const companyController = {
