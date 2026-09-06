@@ -34,54 +34,9 @@ const EXPORT_ORDER = [
   'fichier',
 ];
 
-// Ordre de suppression — feuilles en premier, respecte toutes les FK
-// Les CASCADE Prisma (lignes*, taches*, temps*) sont gérés automatiquement
-const DELETE_ORDER = [
-  // Logs & analytics (pas de FK bloquantes)
-  'activityLog', 'auditLog', 'kpiDaily', 'kpiMonthly',
-  // Auth (cascade depuis user — on supprime explicitement pour éviter les FK)
-  'notification', 'session', 'userPreferences',
-  // Fichiers polymorphiques
-  'fichier',
-  // Feuilles métier
-  'temps',          // → tache (CASCADE), employe
-  'presence',       // → employe
-  'paiement',       // → facture
-  'ligneFacture',   // → facture (CASCADE Prisma mais on force)
-  'ligneCommande',  // → commande (CASCADE)
-  'ligneDevis',     // → devis (CASCADE)
-  'ligneAchat',     // → achat (CASCADE)
-  // Dépenses : référence projet + employe (nullable)
-  'depense',
-  // Documents financiers
-  'facture',        // → client, commande (opt), projet (opt)
-  'commande',       // → client, devis (opt)
-  'devis',          // → client
-  'achat',          // → fournisseur (opt)
-  'ecritureComptable',
-  'ordreFabrication',
-  // Interventions & support
-  'intervention',   // → client, employe (opt), supportTicket (opt)
-  'supportTicket',  // → client, employe (opt)
-  // Projets & tâches (CASCADE vers taches→temps)
-  'tache',          // → projet (CASCADE), employe (opt)
-  'projet',         // → client, employe (opt)
-  // Planning
-  'rendezVous', 'opportunite',
-  // Équipe
-  'employe',        // → role
-  // Catalogue & stock
-  'mouvementStock', 'stock',
-  'produit',
-  'fournisseur',
-  // CRM
-  'client',
-  // Auth core (cascade → session, notification, userPreferences)
-  'user',
-  'role',
-  'company',
-  'planComptable',
-];
+// La réinitialisation et l'import utilisent désormais `TRUNCATE ... CASCADE` sur
+// toutes les tables du schéma `public` : plus besoin de maintenir à la main un
+// ordre de suppression (l'ajout d'un modèle ne peut plus casser le reset).
 
 // Ordre d'insertion — parents avant enfants (tri topologique complet)
 const INSERT_ORDER = [
@@ -205,12 +160,6 @@ async function dumpModel(modelName) {
   }
 }
 
-/** Supprime toutes les lignes d'un modèle — ignore si modèle inconnu du client Prisma */
-async function clearModel(tx, modelName) {
-  if (typeof tx[modelName]?.deleteMany !== 'function') return;
-  await tx[modelName].deleteMany({});
-}
-
 /** Insère en batch — propage les erreurs pour que la transaction rollback proprement */
 async function insertModel(tx, modelName, rows) {
   if (!rows?.length) return;
@@ -265,14 +214,19 @@ router.post('/import', async (req, res, next) => {
       console.warn('[backup import] Enregistrements orphelins ignorés :', removed);
     }
 
-    // ── Transaction : delete all → insert all ──────────────────────────────
+    // ── Transaction : truncate all → insert all ───────────────────────────
     let currentStep = '';
     try {
       await prisma.$transaction(
         async (tx) => {
-          for (const model of DELETE_ORDER) {
-            currentStep = `delete:${model}`;
-            await clearModel(tx, model);
+          currentStep = 'truncate';
+          const trows = await tx.$queryRaw`
+            SELECT tablename FROM pg_tables
+            WHERE schemaname = 'public' AND tablename NOT LIKE '\\_prisma%'
+          `;
+          const tnames = trows.map((r) => `"public"."${r.tablename}"`);
+          if (tnames.length) {
+            await tx.$executeRawUnsafe(`TRUNCATE TABLE ${tnames.join(', ')} RESTART IDENTITY CASCADE`);
           }
           for (const model of INSERT_ORDER) {
             currentStep = `insert:${model}`;
@@ -305,31 +259,27 @@ router.post('/reset', async (req, res, next) => {
       return res.status(400).json({ error: 'Confirmation invalide. Tapez exactement : RESET' });
     }
 
-    const actorId = req.user?.id ?? null;
+    // Trace la réinitialisation dans les logs serveur (la base va être vidée).
+    console.warn(`[RESET] Réinitialisation complète demandée par ${req.user?.id ?? 'inconnu'} ` +
+      `(${req.ip}) — ${new Date().toISOString()}`);
 
-    // Log AVANT la purge (pour conserver la trace)
-    try {
-      await prisma.activityLog.create({
-        data: {
-          userId:     actorId,
-          action:     'RESET',
-          entityType: 'System',
-          label:      `Réinitialisation complète de l'application — ${new Date().toLocaleString('fr-MA')}`,
-          metadata:   { ip: req.ip, userAgent: req.headers['user-agent'] },
-        },
-      });
-    } catch { /* log non critique */ }
-
-    await prisma.$transaction(
-      async (tx) => {
-        for (const model of DELETE_ORDER) {
-          await clearModel(tx, model);
-        }
-      },
-      { timeout: 120_000 }
+    // Purge order-independent : on TRUNCATE toutes les tables applicatives d'un
+    // coup avec CASCADE, sans se soucier de l'ordre des clés étrangères. Évite
+    // que l'ajout d'un nouveau modèle casse silencieusement la réinitialisation.
+    const rows = await prisma.$queryRaw`
+      SELECT tablename FROM pg_tables
+      WHERE schemaname = 'public'
+        AND tablename NOT LIKE '\\_prisma%'
+    `;
+    const tables = rows.map((r) => `"public"."${r.tablename}"`);
+    if (tables.length === 0) {
+      return res.status(500).json({ error: 'Aucune table à réinitialiser.' });
+    }
+    await prisma.$executeRawUnsafe(
+      `TRUNCATE TABLE ${tables.join(', ')} RESTART IDENTITY CASCADE`
     );
 
-    res.json({ ok: true, message: 'Réinitialisation complète. Redémarrage de l\'installation.' });
+    res.json({ ok: true, message: `Réinitialisation complète (${tables.length} tables vidées). Redémarrage de l'installation.` });
   } catch (e) { next(e); }
 });
 
