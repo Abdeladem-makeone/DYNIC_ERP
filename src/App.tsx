@@ -31,6 +31,7 @@ import DettesFournisseursPage from "./pages/finance/DettesFournisseursPage";
 import FraisPage from "./pages/finance/FraisPage";
 import DocumentsPage from "./pages/finance/DocumentsPage";
 import FabricationPage from "./pages/production/FabricationPage";
+import MachinesPage from "./pages/machines/MachinesPage";
 import InterventionsPage from "./pages/production/InterventionsPage";
 import AchatsPage from "./pages/production/AchatsPage";
 import CataloguePage from "./pages/production/CataloguePage";
@@ -184,6 +185,7 @@ const App = () => (
 
           {/* ── Production ── */}
           <Route path="/production/of"                  element={<Wrap><FabricationPage /></Wrap>} />
+          <Route path="/production/machines"            element={<Wrap><MachinesPage /></Wrap>} />
 
           {/* ── Paramètres stock ── */}
           <Route path="/parametres/stock"               element={<AdminWrap><StockConfigPage /></AdminWrap>} />

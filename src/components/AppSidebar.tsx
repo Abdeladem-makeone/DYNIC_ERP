@@ -6,7 +6,7 @@ import { apiGet } from "@/lib/api";
 import {
   TrendingUp, Users, FileText, ShoppingCart,
   Receipt, Banknote, Wallet, PiggyBank, BookOpen,
-  Package, Box, Warehouse, Truck, Factory,
+  Package, Box, Warehouse, Truck, Factory, Cpu,
   Wrench, CalendarDays, Headphones,
   FolderKanban, CheckSquare, Clock,
   BarChart2, LayoutDashboard, Target,
@@ -80,6 +80,7 @@ const ALL_GROUPS: NavGroup[] = [
     color: "text-indigo-500", bgColor: "bg-indigo-500/10",
     items: [
       { title: "Ordres de fabrication", path: "/production/of", icon: Factory },
+      { title: "Machines & découpe", path: "/production/machines", icon: Cpu },
     ],
   },
   {
