@@ -64,6 +64,8 @@ interface Facture {
   statut: string;     // DB enum
   notes?: string;
   envoyeLe?: string | null;
+  devise?: string;
+  tauxChange?: number;
   client: { id: string; nom: string; email?: string | null; adresse?: string | null; ville?: string | null; ice?: string | null; if_fiscal?: string | null; telephone?: string | null };
   paiements?: Paiement[];
   lignes?: LigneDB[];
@@ -382,6 +384,7 @@ const emptyForm = () => ({
   clientId: "", client: "", objet: "",
   lignes: [newLigne("Service")] as Ligne[],
   date: today(), echeance: inDays(30), statut: "EN_ATTENTE", notes: "",
+  devise: "MAD", tauxChange: 1,
 });
 
 export default function FacturationPage() {
@@ -501,6 +504,13 @@ export default function FacturationPage() {
     queryFn: () => apiGet("/api/factures/stats"),
   });
 
+  const { data: company } = useQuery<{ tauxDevises?: { code: string; taux: number }[] }>({
+    queryKey: ["company"],
+    queryFn: () => apiGet("/api/company"),
+    staleTime: 5 * 60_000,
+  });
+  const devises = company?.tauxDevises ?? [];
+
   const factures: Facture[] = result?.data ?? [];
 
   const goList = () => { setView("list"); setEditingId(null); setForm(emptyForm()); };
@@ -552,6 +562,8 @@ export default function FacturationPage() {
       echeance: form.echeance ? isoDate(form.echeance) : undefined,
       statut:   form.statut,
       notes:    form.notes || undefined,
+      devise:     form.devise,
+      tauxChange: form.devise !== "MAD" ? Number(form.tauxChange) || 1 : 1,
       lignes:   form.lignes.map((l, i) => ({
         ordre:        i,
         designation:  l.designation,
@@ -630,6 +642,32 @@ export default function FacturationPage() {
                 <Label htmlFor="objet">Objet *</Label>
                 <Input id="objet" value={form.objet} disabled={!!editingId} onChange={e => setForm(f => ({ ...f, objet: e.target.value }))} required placeholder="Objet de la facture" />
               </div>
+              {!editingId && devises.length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Devise</Label>
+                    <Select value={form.devise} onValueChange={(v) => setForm(f => ({ ...f, devise: v, tauxChange: v === "MAD" ? 1 : (devises.find(d => d.code === v)?.taux ?? f.tauxChange) }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="MAD">MAD — dirham</SelectItem>
+                        {devises.map(d => <SelectItem key={d.code} value={d.code}>{d.code}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {form.devise !== "MAD" && (
+                    <div className="space-y-1.5">
+                      <Label>Taux — 1 {form.devise} = ? MAD</Label>
+                      <Input type="number" step="0.0001" value={form.tauxChange}
+                        onChange={e => setForm(f => ({ ...f, tauxChange: Number(e.target.value) }))} />
+                    </div>
+                  )}
+                </div>
+              )}
+              {!editingId && form.devise !== "MAD" && (
+                <p className="text-xs text-muted-foreground">
+                  Les prix des lignes sont saisis en {form.devise} ; convertis et stockés en MAD au taux ci-dessus.
+                </p>
+              )}
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label>Date d'émission</Label>
@@ -740,6 +778,7 @@ export default function FacturationPage() {
             numero: editingId ?? "FAC-NOUVELLE",
             date: form.date, echeance: form.echeance, statut: form.statut,
             notes: form.notes || undefined,
+            devise: form.devise, tauxChange: form.tauxChange,
           }}
           party={{ nom: form.client }}
           lignes={form.lignes} />
@@ -873,6 +912,7 @@ export default function FacturationPage() {
             echeance: apercuTarget.echeance,
             statut: apercuTarget.statut,
             notes: apercuTarget.notes ?? undefined,
+            devise: apercuTarget.devise, tauxChange: apercuTarget.tauxChange,
           }}
           party={{
             nom: apercuTarget.client.nom,

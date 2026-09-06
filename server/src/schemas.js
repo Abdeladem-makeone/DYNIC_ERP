@@ -4,6 +4,10 @@ import { z } from 'zod';
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide (YYYY-MM-DD attendu)').optional();
 const positiveDecimal = z.union([z.number().positive(), z.string().regex(/^\d+(\.\d+)?$/)]);
+
+// M5 — devise (ISO 4217) + taux de change (base / devise) optionnels, défaut MAD/1.
+const devise     = z.string().trim().min(3).max(3).optional();
+const tauxChange = z.union([z.number().positive(), z.string().regex(/^\d+(\.\d+)?$/)]).optional();
 const pct0to100 = z.union([z.number().min(0).max(100), z.string().regex(/^\d+(\.\d+)?$/)]).optional();
 
 const ligneSchema = z.object({
@@ -47,6 +51,8 @@ export const devisCreateSchema = z.object({
   notes:        z.string().optional(),
   conditions:   z.string().optional(),
   acompte:      positiveDecimal.optional(),
+  devise:       devise,
+  tauxChange:   tauxChange,
   remiseGlobal: pct0to100,
   lignes:       z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
 }).passthrough();
@@ -61,6 +67,8 @@ export const commandeCreateSchema = z.object({
   date:      dateStr,
   livraison: dateStr,
   statut:    z.enum(['EN_ATTENTE', 'CONFIRMEE', 'EN_COURS', 'LIVREE', 'ANNULEE']).optional(),
+  devise:    devise,
+  tauxChange: tauxChange,
   notes:     z.string().optional(),
   lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
 }).passthrough();
@@ -87,6 +95,8 @@ export const factureCreateSchema = z.object({
   objet:     z.string().max(500).optional(),
   date:      dateStr,
   echeance:  dateStr,
+  devise:    devise,
+  tauxChange: tauxChange,
   statut:    factureStatutManuel.optional(),
   notes:     z.string().optional(),
   lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
@@ -107,6 +117,8 @@ export const avoirCreateSchema = z.object({
   motif:     z.string().max(500).optional(),
   date:      dateStr,
   notes:     z.string().optional(),
+  devise:    devise,
+  tauxChange: tauxChange,
   lignes:    z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
 }).passthrough();
 

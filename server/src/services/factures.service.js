@@ -75,15 +75,23 @@ export const facturesService = {
     return prisma.$transaction(async (tx) => {
       const isConfirmed = data.statut ? estConfirmee(data.statut) : false;
 
-      // ── Calcul TVA multi-taux ──────────────────────────────────────────────
+      // ── M5 — devise : les prix saisis sont dans `devise`, on stocke en base.
+      const taux = new Decimal(data.tauxChange || 1);
+      data.devise     = (data.devise || 'MAD').toUpperCase();
+      data.tauxChange = taux;
+      const lignesConv = taux.equals(1)
+        ? lignes
+        : lignes.map((l) => ({ ...l, prixUnitaire: new Decimal(l.prixUnitaire).mul(taux) }));
+
+      // ── Calcul TVA multi-taux (en devise de base) ─────────────────────────
       let sousTotal = new Decimal(0);
-      const lignesCalc = lignes.map((l, i) => {
+      const lignesCalc = lignesConv.map((l, i) => {
         const base  = new Decimal(l.prixUnitaire).mul(l.quantite);
         const apres = base.mul(1 - (l.remise || 0) / 100);
         sousTotal   = sousTotal.add(apres);
         return { ...l, ordre: i, total: apres };
       });
-      const montantTva = lignes.reduce((acc, l) => {
+      const montantTva = lignesConv.reduce((acc, l) => {
         const ht = new Decimal(l.prixUnitaire).mul(l.quantite).mul(1 - (l.remise || 0) / 100);
         return acc.add(ht.mul((l.tva ?? 20) / 100));
       }, new Decimal(0));

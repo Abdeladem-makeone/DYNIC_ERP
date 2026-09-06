@@ -27,13 +27,17 @@ const DEFAULTS = {
   smtpUser:  '',
   smtpPass:  '',
   smtpActif: false,
+  tauxDevises: [
+    { code: 'EUR', taux: 10.85 },
+    { code: 'USD', taux: 10.00 },
+  ],
 };
 
 // Allowed fields to write (prevents overwriting system fields)
 const ALLOWED = [
   'nom', 'ice', 'if_fiscal', 'rc', 'patente', 'cnss',
   'adresse', 'telephone', 'email', 'site', 'logoUrl',
-  'devise', 'formatMontant', 'tauxTva',
+  'devise', 'formatMontant', 'tauxTva', 'tauxDevises',
   'mentionsDevis', 'mentionsFacture',
   'smtpHost', 'smtpPort', 'smtpUser', 'smtpPass', 'smtpActif',
 ];
@@ -45,7 +49,11 @@ export const companyService = {
     // Ne jamais renvoyer le mot de passe SMTP en clair — tous les utilisateurs
     // authentifiés peuvent lire /api/company. On expose seulement un booléen.
     const { smtpPass, ...safe } = company;
-    return { ...safe, smtpPassDefini: Boolean(smtpPass) };
+    return {
+      ...safe,
+      tauxDevises: safe.tauxDevises ?? DEFAULTS.tauxDevises,
+      smtpPassDefini: Boolean(smtpPass),
+    };
   },
 
   async upsert(data) {

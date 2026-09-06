@@ -32,6 +32,8 @@ export interface A4Header {
   reference?: string | null;   // ex: devis d'origine
   remiseGlobalPct?: number;
   acompte?: number;
+  devise?: string | null;      // M5 — devise du document (MAD si absent)
+  tauxChange?: number | null;
   acompteMode?: string | null;
   acompteDate?: string | null;
 }
@@ -228,6 +230,9 @@ function buildInnerHtml(
     <span class="lbl">Arrêté${header.type === "facture" ? "e la présente facture" : ""} à la somme de :</span>
     <strong>${esc(montantEnLettres((header.acompte ?? 0) > 0 ? t.netAPayer : t.totalTTC))} TTC</strong>
   </div>
+  ${header.devise && header.devise !== "MAD" ? `<div class="amount-words" style="margin-top:2mm">
+    <span class="lbl">Devise : ${esc(header.devise)}${header.tauxChange ? ` — taux appliqué 1 ${esc(header.devise)} = ${fmt(header.tauxChange)} MAD` : ""}. Comptabilisé en MAD.</span>
+  </div>` : ""}
 
   <div class="signature">
     <div class="box"><div class="lbl">Bon pour accord — ${esc(partyTitle)}</div></div>

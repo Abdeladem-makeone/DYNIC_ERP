@@ -82,7 +82,15 @@ export const commandesService = {
       if (!c) throw Object.assign(new Error('Client introuvable. Sélectionnez un client valide.'), { status: 404 });
     }
     return prisma.$transaction(async (tx) => {
-      const { lignesCalc, sousTotal, montantTva, total } = calcTotaux(lignes);
+      // M5 — conversion des prix saisis vers la devise de base.
+      const taux = Number(data.tauxChange) || 1;
+      data.devise     = (data.devise || 'MAD').toUpperCase();
+      data.tauxChange = taux;
+      const lignesConv = taux === 1
+        ? lignes
+        : lignes.map((l) => ({ ...l, prixUnitaire: Number(l.prixUnitaire) * taux }));
+
+      const { lignesCalc, sousTotal, montantTva, total } = calcTotaux(lignesConv);
       const parseDate    = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
       const numero       = data.numero   || await nextNumero(tx, 'COMMANDE');
       const dateVal      = parseDate(data.date);
@@ -268,6 +276,8 @@ export const commandesService = {
           clientId:   c.clientId,
           commandeId: c.id,
           objet,
+          devise:     c.devise,       // M5 — lignes déjà en devise de base
+          tauxChange: c.tauxChange,
           sousTotal, montantTva, total,
           lignes: { create: lignesCalc },
         },

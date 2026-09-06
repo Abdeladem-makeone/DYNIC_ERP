@@ -52,8 +52,17 @@ export const devisService = {
     }
     return prisma.$transaction(async (tx) => {
       const remiseGlobal = Number(data.remiseGlobal) || 0;
+
+      // M5 — conversion des prix saisis vers la devise de base.
+      const taux = Number(data.tauxChange) || 1;
+      data.devise     = (data.devise || 'MAD').toUpperCase();
+      data.tauxChange = taux;
+      const lignesConv = taux === 1
+        ? lignes
+        : lignes.map((l) => ({ ...l, prixUnitaire: Number(l.prixUnitaire) * taux }));
+
       const { lignesCalc, sousTotal, montantTva, total } =
-        calcTotauxDoc(lignes, { remiseGlobalPct: remiseGlobal });
+        calcTotauxDoc(lignesConv, { remiseGlobalPct: remiseGlobal });
       const parseDate   = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;
       const numero      = data.numero   || await nextNumero(tx, 'DEVIS');
       const dateVal     = parseDate(data.date);
@@ -62,6 +71,7 @@ export const devisService = {
         data: {
           ...data,
           remiseGlobal,
+          acompte:  data.acompte != null ? Number(data.acompte) * taux : undefined,
           numero,
           date:     dateVal,
           validite: validiteVal,
@@ -203,6 +213,8 @@ export const devisService = {
           clientId:   d.clientId,
           devisId:    d.id,
           objet:      d.objet,
+          devise:     d.devise,       // M5 — lignes déjà en devise de base
+          tauxChange: d.tauxChange,
           sousTotal,
           montantTva,
           total,

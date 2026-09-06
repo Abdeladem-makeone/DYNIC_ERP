@@ -352,6 +352,9 @@ model Company {
   devise        String @default("MAD")
   formatMontant String @default("fr-MA")
   tauxTva       Json?
+  /// Devises étrangères acceptées + taux de référence (unités de devise de base
+  /// pour 1 unité de devise étrangère). Ex: [{ "code": "EUR", "taux": 10.85 }]
+  tauxDevises   Json?
 
   // Documents
   mentionsDevis   String? @db.Text
@@ -445,7 +448,9 @@ model Devis {
   acompte      Decimal     @default(0) @db.Decimal(12, 2)
   remiseGlobal Decimal     @default(0) @db.Decimal(5, 2)
   envoyeLe     DateTime?   // Phase 8 (M6) — dernier envoi par email
-  sousTotal    Decimal     @db.Decimal(14, 2)
+  devise       String      @default("MAD") // M5 — devise du document
+  tauxChange   Decimal     @default(1) @db.Decimal(14, 6) // base / devise, figé à la date du doc
+  sousTotal    Decimal     @db.Decimal(14, 2) // stocké en devise de base
   montantTva   Decimal     @db.Decimal(14, 2)
   total        Decimal     @db.Decimal(14, 2)
 
@@ -496,6 +501,8 @@ model Commande {
   livraison   DateTime?
   notes       String?
   acompteRecu Decimal        @default(0) @db.Decimal(12, 2)
+  devise      String         @default("MAD")
+  tauxChange  Decimal        @default(1) @db.Decimal(14, 6)
   sousTotal   Decimal        @db.Decimal(14, 2)
   montantTva  Decimal        @db.Decimal(14, 2)
   total       Decimal        @db.Decimal(14, 2)
@@ -554,6 +561,8 @@ model Facture {
   echeance    DateTime?
   notes       String?
   conditions  String?
+  devise      String        @default("MAD")
+  tauxChange  Decimal       @default(1) @db.Decimal(14, 6)
   sousTotal   Decimal       @db.Decimal(14, 2)
   montantTva  Decimal       @db.Decimal(14, 2)
   total       Decimal       @db.Decimal(14, 2)
@@ -641,6 +650,8 @@ model Avoir {
   statut        AvoirStatut @default(BROUILLON)
   date          DateTime    @default(now())
   notes         String?
+  devise        String      @default("MAD")
+  tauxChange    Decimal     @default(1) @db.Decimal(14, 6)
   sousTotal     Decimal     @db.Decimal(14, 2)
   montantTva    Decimal     @db.Decimal(14, 2)
   total         Decimal     @db.Decimal(14, 2)

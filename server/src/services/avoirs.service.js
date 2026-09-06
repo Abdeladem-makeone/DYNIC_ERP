@@ -131,13 +131,22 @@ export const avoirsService = {
       if (f.clientId !== clientId) throw err('La facture ne correspond pas au client', 422);
     }
 
-    const { lignesCalc, sousTotal, montantTva, total } = calcAvoirTotaux(lignes);
+    // M5 — conversion des prix saisis vers la devise de base.
+    const taux = Number(data.tauxChange) || 1;
+    const devise = (data.devise || 'MAD').toUpperCase();
+    const lignesConv = taux === 1
+      ? lignes
+      : lignes.map((l) => ({ ...l, prixUnitaire: Number(l.prixUnitaire) * taux }));
+
+    const { lignesCalc, sousTotal, montantTva, total } = calcAvoirTotaux(lignesConv);
 
     return prisma.$transaction(async (tx) => {
       const numero = await nextNumero(tx, 'AVOIR');
       return tx.avoir.create({
         data: {
           ...data,
+          devise,
+          tauxChange: taux,
           numero,
           clientId,
           factureId: factureId ?? null,
@@ -161,6 +170,8 @@ export const avoirsService = {
       include: { lignes: { orderBy: { ordre: 'asc' } } },
     });
     if (!facture) throw err('Facture introuvable', 404);
+    // Les lignes copiées sont déjà en devise de base : on n'applique pas le taux,
+    // on hérite seulement de la devise/taux de la facture pour l'affichage.
     if (facture.statut === 'ANNULEE') throw err('Impossible d\'émettre un avoir sur une facture annulée', 422);
 
     // Lignes : celles fournies, sinon copie intégrale de la facture.
@@ -191,6 +202,8 @@ export const avoirsService = {
           date:      parseDate(date),
           notes:     notes ?? null,
           statut:    'EMIS',
+          devise:     facture.devise,
+          tauxChange: facture.tauxChange,
           sousTotal, montantTva, total,
           lignes: { create: lignesCalc },
         },
