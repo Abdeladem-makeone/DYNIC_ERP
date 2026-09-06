@@ -3,7 +3,7 @@ import { commandesController } from '../controllers/commandes.controller.js';
 import { verifyJWT }           from '../middleware/verifyJWT.js';
 import { checkRole }           from '../middleware/checkRole.js';
 import { validate }            from '../middleware/validate.js';
-import { commandeCreateSchema, commandeUpdateSchema } from '../schemas.js';
+import { commandeCreateSchema, commandeUpdateSchema, facturerSchema } from '../schemas.js';
 
 const router = Router();
 
@@ -15,7 +15,7 @@ router.post('/',   checkRole('crm', 'write'), validate(commandeCreateSchema),  c
 router.put('/:id', checkRole('crm', 'write'), validate(commandeUpdateSchema),  commandesController.update);
 router.delete('/:id', checkRole('crm', 'write'), commandesController.remove);
 
-// POST /api/commandes/:id/facturer → crée une facture
-router.post('/:id/facturer', checkRole('finance', 'write'), commandesController.convertToFacture);
+// POST /api/commandes/:id/facturer → crée une facture (solde / pourcentage / lignes)
+router.post('/:id/facturer', checkRole('finance', 'write'), validate(facturerSchema), commandesController.convertToFacture);
 
 export default router;

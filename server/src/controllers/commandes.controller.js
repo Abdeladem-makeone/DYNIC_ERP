@@ -40,7 +40,7 @@ export const commandesController = {
 
   async convertToFacture(req, res, next) {
     try {
-      res.status(201).json(await commandesService.convertToFacture(req.params.id));
+      res.status(201).json(await commandesService.convertToFacture(req.params.id, req.body || {}));
     } catch (e) { next(e); }
   },
 };

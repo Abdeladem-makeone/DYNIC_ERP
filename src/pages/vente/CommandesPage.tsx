@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Eye, Pencil, ArrowLeft, Receipt, Truck, XCircle,
   Download, ShoppingCart, CheckCircle, Clock, Package, Ban, Trash2, Check,
@@ -37,7 +38,10 @@ interface CommandeAPI {
   notes: string | null;
   lignes?: LigneAPI[];
   devis?: { numero: string } | null;
-  factures?: { id: string; numero: string }[];
+  factures?: { id: string; numero: string; statut?: string; total?: number }[];
+  resteAFacturer?: string;
+  montantFacture?: string;
+  pourcentageFacture?: number;
 }
 
 interface LigneAPI {
@@ -172,6 +176,11 @@ export default function CommandesPage() {
   const [search, setSearch] = useState("");
   const [filterStatut, setFilterStatut] = useState("tous");
 
+  // Dialog « Facturer » (LOG-9, M4)
+  const [facturerCible, setFacturerCible] = useState<CommandeAPI | null>(null);
+  const [facMode, setFacMode] = useState<"solde" | "pourcentage">("solde");
+  const [facPct, setFacPct] = useState(30);
+
   // Form state
   const [clientNom, setClientNom] = useState("");
   const [clientId, setClientId] = useState("");
@@ -238,7 +247,7 @@ export default function CommandesPage() {
   });
 
   const facturerMut = useMutation({
-    mutationFn: (id: string) => apiPost(`/api/commandes/${id}/facturer`, {}),
+    mutationFn: ({ id, body }: { id: string; body: object }) => apiPost(`/api/commandes/${id}/facturer`, body),
     onSuccess: () => {
       toast.success("Facture générée");
       invalidate();
@@ -425,13 +434,20 @@ export default function CommandesPage() {
               <Truck size={13} /> Marquer livrée
             </Button>
           )}
-          {(!c.factures || c.factures.length === 0) && c.statut !== "ANNULEE" && (
+          {c.statut !== "ANNULEE" && Number(c.resteAFacturer ?? c.total) > 0.01 && (
             <Button size="sm" className="gap-1.5"
-              onClick={() => facturerMut.mutate(c.id)} disabled={facturerMut.isPending}>
-              <Receipt size={13} /> Générer facture
+              onClick={() => { setFacMode("solde"); setFacPct(30); setFacturerCible(c); }}
+              disabled={facturerMut.isPending}>
+              <Receipt size={13} /> Facturer
             </Button>
           )}
         </ContentHead>
+
+        {typeof c.pourcentageFacture === "number" && c.pourcentageFacture > 0 && c.pourcentageFacture < 100 && (
+          <div className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning">
+            Commande facturée à {c.pourcentageFacture} % — reste {fmt(Number(c.resteAFacturer ?? 0))} MAD à facturer.
+          </div>
+        )}
 
         {c.statut !== "ANNULEE" && (
           <div className="rounded-lg border bg-card p-4 shadow-card">
@@ -530,6 +546,54 @@ export default function CommandesPage() {
             </Button>
           )}
         </div>
+
+        <Dialog open={!!facturerCible} onOpenChange={(o) => !o && setFacturerCible(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Facturer la commande {facturerCible?.numero}</DialogTitle>
+            </DialogHeader>
+            {facturerCible && (
+              <div className="space-y-4">
+                <div className="text-sm text-muted-foreground">
+                  Total commande <span className="font-mono">{fmt(Number(facturerCible.total))} MAD</span>
+                  {" · "}reste à facturer{" "}
+                  <span className="font-mono text-foreground">{fmt(Number(facturerCible.resteAFacturer ?? facturerCible.total))} MAD</span>
+                </div>
+                <div className="space-y-2">
+                  <Label>Mode</Label>
+                  <Select value={facMode} onValueChange={(v) => setFacMode(v as "solde" | "pourcentage")}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="solde">Solde (reste à facturer)</SelectItem>
+                      <SelectItem value="pourcentage">Pourcentage du total</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {facMode === "pourcentage" && (
+                  <div className="space-y-2">
+                    <Label>Pourcentage (%)</Label>
+                    <Input type="number" min={1} max={100} value={facPct}
+                      onChange={(e) => setFacPct(Math.min(100, Math.max(1, Number(e.target.value) || 0)))} />
+                  </div>
+                )}
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="outline" onClick={() => setFacturerCible(null)}>Annuler</Button>
+                  <Button
+                    disabled={facturerMut.isPending}
+                    onClick={() => {
+                      const body = facMode === "pourcentage"
+                        ? { mode: "pourcentage", valeur: facPct }
+                        : { mode: "solde" };
+                      facturerMut.mutate({ id: facturerCible.id, body });
+                      setFacturerCible(null);
+                    }}>
+                    <Receipt size={14} className="mr-1.5" /> Générer la facture
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -586,8 +650,8 @@ export default function CommandesPage() {
                       <div className="flex items-center justify-end gap-0.5">
                         <button onClick={() => openDetail(c)} title="Voir" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><Eye size={14} /></button>
                         <button onClick={() => openEdit(c)} title="Modifier" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Pencil size={14} /></button>
-                        {(!c.factures || c.factures.length === 0) && c.statut !== "ANNULEE" && (
-                          <button onClick={() => facturerMut.mutate(c.id)} title="Générer facture" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Receipt size={14} /></button>
+                        {c.statut !== "ANNULEE" && (
+                          <button onClick={() => openDetail(c)} title="Facturer" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Receipt size={14} /></button>
                         )}
                         {c.statut !== "LIVREE" && c.statut !== "ANNULEE" && (
                           <button onClick={() => { statutMut.mutate({ id: c.id, s: "LIVREE" }); toast.success("Livrée"); }} title="Marquer livrée" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-success transition-colors"><Truck size={14} /></button>

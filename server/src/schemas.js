@@ -67,6 +67,16 @@ export const commandeCreateSchema = z.object({
 
 export const commandeUpdateSchema = commandeCreateSchema.partial();
 
+// Facturation d'une commande — solde (défaut), pourcentage, ou lignes choisies.
+export const facturerSchema = z.object({
+  mode:   z.enum(['solde', 'pourcentage', 'lignes']).optional(),
+  valeur: z.union([z.number(), z.string().regex(/^\d+(\.\d+)?$/)]).optional(),
+  lignes: z.array(z.object({
+    ligneId:  z.string().min(1),
+    quantite: z.union([z.number().positive(), z.string().regex(/^\d+(\.\d+)?$/)]),
+  })).optional(),
+}).passthrough();
+
 // ─── Factures ────────────────────────────────────────────────────────────────
 
 // LOG-6 — PARTIELLEMENT_PAYEE / PAYEE sont *dérivés* du règlement : non saisissables.
