@@ -444,6 +444,7 @@ model Devis {
   conditions   String?
   acompte      Decimal     @default(0) @db.Decimal(12, 2)
   remiseGlobal Decimal     @default(0) @db.Decimal(5, 2)
+  envoyeLe     DateTime?   // Phase 8 (M6) — dernier envoi par email
   sousTotal    Decimal     @db.Decimal(14, 2)
   montantTva   Decimal     @db.Decimal(14, 2)
   total        Decimal     @db.Decimal(14, 2)
@@ -561,6 +562,10 @@ model Facture {
   /// Phase 4 (LOG-2/3/4) — true quand le stock a été décrémenté pour cette
   /// facture. Garantit l'idempotence : on n'engage / ne restitue qu'une fois.
   stockEngage Boolean @default(false)
+
+  /// Phase 8 (M6/M13) — traçabilité envoi email + relances.
+  envoyeLe        DateTime?
+  derniereRelance DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
