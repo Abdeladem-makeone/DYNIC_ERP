@@ -24,6 +24,7 @@ import {
 } from "@/components/commercial";
 import type { Chip } from "@/components/commercial";
 import { Ligne, newLigne, fmt } from "@/data/catalogue";
+import { FichiersJointes } from "@/components/FichiersJointes";
 import { toast } from "@/components/ui/sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -674,6 +675,8 @@ export default function FacturationPage() {
               <Textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2}
                 placeholder="Conditions de règlement, RIB bancaire, pénalités de retard…" />
             </div>
+
+            {editingId && <FichiersJointes entityType="Facture" entityId={editingId} />}
 
             <div className="flex justify-between items-center">
               <Button type="button" variant="outline" onClick={goList}>Annuler</Button>

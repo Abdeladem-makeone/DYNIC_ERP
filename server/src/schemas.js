@@ -123,6 +123,21 @@ export const avoirUpdateSchema = z.object({
   notes:  z.string().optional(),
 }).passthrough();
 
+// ─── Pièces jointes (M12) ────────────────────────────────────────────────────
+
+export const ENTITES_FICHIER = [
+  'Client', 'Facture', 'Devis', 'Commande', 'Avoir', 'Depense',
+  'Produit', 'Intervention', 'Projet', 'Employe',
+];
+
+export const fichierCreateSchema = z.object({
+  nom:        z.string().min(1, 'Nom de fichier requis').max(255),
+  entityType: z.enum(ENTITES_FICHIER),
+  entityId:   z.string().min(1, 'entityId requis'),
+  // data URL base64 : data:<mime>;base64,<...>
+  data:       z.string().regex(/^data:[^;]+;base64,.+/, 'Attendu : data:<mime>;base64,<contenu>'),
+}).passthrough();
+
 // ─── Paiements ───────────────────────────────────────────────────────────────
 
 export const paiementSchema = z.object({

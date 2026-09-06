@@ -19,6 +19,7 @@ import {
 import type { Chip } from "@/components/commercial";
 import { Ligne, newLigne, calcDoc, fmt, ligneHT } from "@/data/catalogue";
 import { PageLoader } from "@/components/PageLoader";
+import { FichiersJointes } from "@/components/FichiersJointes";
 import { EmptyState, EmptyRow } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/lib/api";
@@ -530,6 +531,8 @@ export default function CommandesPage() {
             <p className="text-sm text-foreground whitespace-pre-wrap">{c.notes}</p>
           </div>
         )}
+
+        <FichiersJointes entityType="Commande" entityId={c.id} />
 
         <div className="flex gap-2 flex-wrap">
           {c.statut !== "ANNULEE" && c.statut !== "LIVREE" && (

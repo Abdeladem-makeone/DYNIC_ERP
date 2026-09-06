@@ -5,6 +5,7 @@ import helmet     from 'helmet';
 import cookieParser from 'cookie-parser';
 
 import { logger } from './utils/logger.js';
+import { contextMiddleware } from './utils/requestContext.js';
 
 // ─── Request logger ───────────────────────────────────────────────────────────
 const requestLogger = (req, res, next) => {
@@ -27,6 +28,8 @@ import interventionsRoutes from './routes/interventions.routes.js';
 import devisRoutes         from './routes/devis.routes.js';
 import commandesRoutes     from './routes/commandes.routes.js';
 import avoirsRoutes         from './routes/avoirs.routes.js';
+import fichiersRoutes       from './routes/fichiers.routes.js';
+import auditRoutes          from './routes/audit.routes.js';
 import depensesRoutes      from './routes/depenses.routes.js';
 import tresorerieRoutes    from './routes/tresorerie.routes.js';
 import paiementsRoutes     from './routes/paiements.routes.js';
@@ -81,6 +84,7 @@ export const createApp = () => {
   // ── Parsers ───────────────────────────────────────────────────────────────
   app.use(express.json({ limit: '10mb' }));
   app.use(cookieParser());
+  app.use(contextMiddleware); // Phase 9 — contexte (ip/userAgent) pour l'audit
   app.use(requestLogger);
 
   // ── Routes ────────────────────────────────────────────────────────────────
@@ -96,6 +100,8 @@ export const createApp = () => {
   app.use('/api/devis',        devisRoutes);
   app.use('/api/commandes',    commandesRoutes);
   app.use('/api/avoirs',       avoirsRoutes);
+  app.use('/api/fichiers',     fichiersRoutes);
+  app.use('/api/audit',        auditRoutes);
   app.use('/api/depenses',     depensesRoutes);
   app.use('/api/tresorerie',   tresorerieRoutes);
   app.use('/api/paiements',    paiementsRoutes);
