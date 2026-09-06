@@ -46,7 +46,12 @@
       "Bash(sed -i '2s/.*/name: taste-frontend/' .claude/skills/taste-frontend/SKILL.md)",
       "mcp__visualize__read_me",
       "Bash(git add *)",
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "Bash(tasklist)",
+      "Bash(git checkout *)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/api/machines)",
+      "Bash(curl -s http://localhost:3000/api/machines)"
     ],
     "defaultMode": "dontAsk"
   },
