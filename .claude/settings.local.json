@@ -43,7 +43,10 @@
       "Bash(cp __TRACKED_VAR__/dm-linear.md .claude/skills/awesome-design-md/references/linear.DESIGN.md)",
       "Bash(cp __TRACKED_VAR__/dm-vercel.md .claude/skills/awesome-design-md/references/vercel.DESIGN.md)",
       "Bash(cp __TRACKED_VAR__/taste.md .claude/skills/taste-frontend/SKILL.md)",
-      "Bash(sed -i '2s/.*/name: taste-frontend/' .claude/skills/taste-frontend/SKILL.md)"
+      "Bash(sed -i '2s/.*/name: taste-frontend/' .claude/skills/taste-frontend/SKILL.md)",
+      "mcp__visualize__read_me",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
     ],
     "defaultMode": "dontAsk"
   },
