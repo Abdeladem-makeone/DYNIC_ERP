@@ -235,3 +235,75 @@ export const depenseCreateSchema = z.object({
   projetId:    z.string().optional(),
 });   // strip par défaut : pas de `.passthrough()` — évite d'injecter des champs
       // inconnus (ex: `libelle`) directement dans Prisma.
+
+// ─── Module Machines ─────────────────────────────────────────────────────────
+
+const decimalStr = z.union([z.number().nonnegative(), z.string().regex(/^\d+(\.\d+)?$/)]);
+const intStr     = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)]);
+
+export const machineCreateSchema = z.object({
+  nom:            z.string().min(1, 'Le nom de la machine est requis').max(200),
+  type:           z.enum(['LASER_CO2', 'CNC_ROUTER', 'IMPRIMANTE_UV', 'GRAVEUR', 'AUTRE']).optional(),
+  modele:         z.string().max(120).optional(),
+  marque:         z.string().max(120).optional(),
+  numeroSerie:    z.string().max(120).optional(),
+  fournisseurId:  z.string().optional(),
+  localisation:   z.string().max(200).optional(),
+  surfaceTravail: z.string().max(60).optional(),
+  puissance:      z.string().max(60).optional(),
+  dateAchat:      dateStr,
+  garantieFin:    dateStr,
+  prixAchat:      decimalStr.optional(),
+  tauxHoraire:    decimalStr.optional(),
+  actif:          z.boolean().optional(),
+  notes:          z.string().optional(),
+}).passthrough();
+
+export const machineUpdateSchema = machineCreateSchema.partial();
+
+export const machineComposantSchema = z.object({
+  libelle:                  z.string().min(1, 'Le libellé est requis').max(200),
+  produitId:               z.string().optional().nullable(),
+  dureeVieHeures:          decimalStr.optional().nullable(),
+  heuresDepuisRemplacement: decimalStr.optional(),
+  stockMini:               decimalStr.optional(),
+  dateDernierRemplacement:  dateStr,
+  notes:                    z.string().optional(),
+  actif:                    z.boolean().optional(),
+}).passthrough();
+
+export const jobProductionCreateSchema = z.object({
+  titre:             z.string().min(1, 'Le titre est requis').max(200),
+  machineId:         z.string().min(1, 'Machine requise'),
+  projetId:          z.string().optional().nullable(),
+  matierePremiereId: z.string().optional().nullable(),
+  matiereLibre:      z.string().max(200).optional(),
+  description:       z.string().optional(),
+  epaisseurMm:       decimalStr.optional().nullable(),
+  quantite:          intStr.optional(),
+  longueurDecoupeM:  decimalStr.optional().nullable(),
+  surfaceM2:         decimalStr.optional().nullable(),
+  tempsEstimeMin:    intStr.optional().nullable(),
+  tempsReelMin:      intStr.optional().nullable(),
+  statut:            z.enum(['PLANIFIE', 'EN_COURS', 'TERMINE', 'ANNULE']).optional(),
+  fichierUrl:        z.string().optional(),
+  dateDebut:         dateStr,
+  dateFin:           dateStr,
+}).passthrough();
+
+export const jobProductionUpdateSchema = jobProductionCreateSchema.partial();
+
+export const decoupeCreateSchema = z.object({
+  machineId:         z.string().min(1, 'Machine requise'),
+  matierePremiereId: z.string().optional().nullable(),
+  matiereLibre:      z.string().max(200).optional(),
+  epaisseurMm:       z.union([z.number().positive('Épaisseur > 0'), z.string().regex(/^\d+(\.\d+)?$/)]),
+  puissancePct:      intStr.optional().nullable(),
+  vitesse:           intStr.optional().nullable(),
+  passes:            intStr.optional(),
+  coutM2:            decimalStr.optional().nullable(),
+  coutMinute:        decimalStr.optional().nullable(),
+  notes:             z.string().optional(),
+}).passthrough();
+
+export const decoupeUpdateSchema = decoupeCreateSchema.partial();

@@ -4,6 +4,7 @@ import {
   Ligne, newLigne, ligneHT, fmt, UNITES, TAUX_TVA,
 } from "@/data/catalogue";
 import { useCatalogue } from "@/components/forms/LignesEditor";
+import { MachineDevisCalc } from "@/components/commercial/MachineDevisCalc";
 
 /**
  * Éditeur de lignes compact repris du prototype « DYNIC — Gestion commerciale »
@@ -109,6 +110,7 @@ export function DocLinesEditor({
             </option>
           ))}
         </select>
+        <MachineDevisCalc onInsert={(ligne) => onChange([...lignes, ligne])} />
       </div>
     </div>
   );

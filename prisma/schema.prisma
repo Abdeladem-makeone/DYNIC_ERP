@@ -91,11 +91,11 @@ enum DepenseCategorie {
 }
 
 enum ProduitType {
-  PRODUIT           // Legacy (ancien type générique)
-  PRODUIT_FINI      // Acheté + revendu tel quel
-  MATIERE_PREMIERE  // Consommée en production
+  PRODUIT // Legacy (ancien type générique)
+  PRODUIT_FINI // Acheté + revendu tel quel
+  MATIERE_PREMIERE // Consommée en production
   SERVICE
-  COMPOSE           // Fabriqué en interne, coût calculé depuis BOM
+  COMPOSE // Fabriqué en interne, coût calculé depuis BOM
 }
 
 enum StockMethod {
@@ -117,10 +117,10 @@ enum AchatStatut {
 }
 
 enum StatutReappro {
-  BROUILLON           // Généré auto, en attente de validation
-  CONFIRMEE           // Validé par l'utilisateur
+  BROUILLON // Généré auto, en attente de validation
+  CONFIRMEE // Validé par l'utilisateur
   PARTIELLEMENT_RECUE
-  RECUE               // Réception totale enregistrée
+  RECUE // Réception totale enregistrée
   ANNULEE
 }
 
@@ -140,16 +140,16 @@ enum MouvementType {
 }
 
 enum TypeMouvement {
-  ENTREE_RECEPTION      // Réception bon de commande fournisseur
-  ENTREE_MANUELLE       // Ajout manuel hors BC (achat spot, don, retour client)
-  ENTREE_INITIALE       // Stock de départ à la création du produit
-  SORTIE_OF             // Consommation automatique lors de validation d'un OF
-  SORTIE_MANUELLE       // Sortie hors OF (casse, perte, don, prêt)
-  TRANSFERT             // Déplacement entre emplacements
-  AJUSTEMENT            // Correction d'écart après comptage
-  INVENTAIRE            // Ajustement généré par un inventaire physique validé
-  RETOUR_CLIENT         // Retour marchandise client → remise en stock
-  RETOUR_FOURNISSEUR    // Retour marchandise fournisseur → sortie stock
+  ENTREE_RECEPTION // Réception bon de commande fournisseur
+  ENTREE_MANUELLE // Ajout manuel hors BC (achat spot, don, retour client)
+  ENTREE_INITIALE // Stock de départ à la création du produit
+  SORTIE_OF // Consommation automatique lors de validation d'un OF
+  SORTIE_MANUELLE // Sortie hors OF (casse, perte, don, prêt)
+  TRANSFERT // Déplacement entre emplacements
+  AJUSTEMENT // Correction d'écart après comptage
+  INVENTAIRE // Ajustement généré par un inventaire physique validé
+  RETOUR_CLIENT // Retour marchandise client → remise en stock
+  RETOUR_FOURNISSEUR // Retour marchandise fournisseur → sortie stock
 }
 
 enum StatutInventaire {
@@ -243,9 +243,9 @@ model Role {
 
 /// Compte utilisateur pour l'authentification
 model User {
-  id          String    @id @default(uuid())   // UUID pour les tokens JWT
+  id          String    @id @default(uuid()) // UUID pour les tokens JWT
   email       String    @unique
-  password    String                            // bcrypt hash — jamais en clair
+  password    String // bcrypt hash — jamais en clair
   nom         String
   prenom      String?
   roleId      String
@@ -255,12 +255,12 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  role             Role              @relation(fields: [roleId], references: [id])
-  sessions         Session[]
-  logs             ActivityLog[]
-  preferences      UserPreferences?
-  notifications    Notification[]
-  mouvementsStock  MouvementStock[]  @relation("UserMouvementsStock")
+  role            Role             @relation(fields: [roleId], references: [id])
+  sessions        Session[]
+  logs            ActivityLog[]
+  preferences     UserPreferences?
+  notifications   Notification[]
+  mouvementsStock MouvementStock[] @relation("UserMouvementsStock")
 
   @@index([email])
   @@index([roleId])
@@ -272,7 +272,7 @@ model User {
 model Session {
   id        String   @id @default(cuid())
   userId    String
-  token     String   @unique                   // hash du refresh token
+  token     String   @unique // hash du refresh token
   ipAddress String?
   userAgent String?
   expiresAt DateTime
@@ -290,7 +290,7 @@ model Session {
 model Notification {
   id        String   @id @default(cuid())
   userId    String
-  type      String   @default("info")   // info | warning | error | success
+  type      String   @default("info") // info | warning | error | success
   titre     String
   message   String
   lien      String?
@@ -339,13 +339,13 @@ model Company {
   logoUrl   String? @db.Text
 
   // Setup
-  setupDone     Boolean @default(false)
-  pays          String  @default("MA")   // ISO 3166-1 alpha-2
-  langue        String  @default("fr")
-  fuseau        String  @default("Africa/Casablanca")
-  fuseauAjust   Int     @default(0)      // ±h pour Ramadan / DST
-  modules       Json    @default("{}")
-  planComptable Boolean @default(false)
+  setupDone        Boolean @default(false)
+  pays             String  @default("MA") // ISO 3166-1 alpha-2
+  langue           String  @default("fr")
+  fuseau           String  @default("Africa/Casablanca")
+  fuseauAjust      Int     @default(0) // ±h pour Ramadan / DST
+  modules          Json    @default("{}")
+  planComptable    Boolean @default(false)
   planComptableNom String? // "CGNC" | "PCG" | "PGC" | "US-GAAP" etc.
 
   // Fiscalité
@@ -361,15 +361,15 @@ model Company {
   mentionsFacture String? @db.Text
 
   // Intégrations — SMTP
-  smtpHost   String?
-  smtpPort   String?
-  smtpUser   String?
-  smtpPass   String?
-  smtpActif  Boolean @default(false)
+  smtpHost  String?
+  smtpPort  String?
+  smtpUser  String?
+  smtpPass  String?
+  smtpActif Boolean @default(false)
 
   // Intégrations — WhatsApp (Meta Cloud API)
   whatsappActif   Boolean @default(false)
-  whatsappPhoneId String?          // Phone Number ID de l'API Cloud
+  whatsappPhoneId String? // Phone Number ID de l'API Cloud
   whatsappToken   String? @db.Text // token permanent (jamais renvoyé en clair)
 
   createdAt DateTime @default(now())
@@ -381,11 +381,11 @@ model Company {
 /// Entrées du plan comptable — générées automatiquement depuis le pays (setup)
 model PlanComptable {
   id        String   @id @default(cuid())
-  code      String   // ex: "3411", "411"
-  nom       String   // ex: "Clients"
-  type      String   // "actif" | "passif" | "charge" | "produit" | "tresorerie" | "capitaux"
-  classe    String   // "1" | "2" | … | "7"
-  pays      String   // "MA" | "FR" | "US" etc.
+  code      String // ex: "3411", "411"
+  nom       String // ex: "Clients"
+  type      String // "actif" | "passif" | "charge" | "produit" | "tresorerie" | "capitaux"
+  classe    String // "1" | "2" | … | "7"
+  pays      String // "MA" | "FR" | "US" etc.
   isSystem  Boolean  @default(true)
   createdAt DateTime @default(now())
 
@@ -452,7 +452,7 @@ model Devis {
   conditions   String?
   acompte      Decimal     @default(0) @db.Decimal(12, 2)
   remiseGlobal Decimal     @default(0) @db.Decimal(5, 2)
-  envoyeLe     DateTime?   // Phase 8 (M6) — dernier envoi par email
+  envoyeLe     DateTime? // Phase 8 (M6) — dernier envoi par email
   devise       String      @default("MAD") // M5 — devise du document
   tauxChange   Decimal     @default(1) @db.Decimal(14, 6) // base / devise, figé à la date du doc
   sousTotal    Decimal     @db.Decimal(14, 2) // stocké en devise de base
@@ -734,7 +734,7 @@ model EcritureComptable {
   compte   String
   debit    Decimal? @db.Decimal(14, 2)
   credit   Decimal? @db.Decimal(14, 2)
-  lettrage String?  // lettre d'affectation (A, B, C…) pour le lettrage grand-livre
+  lettrage String? // lettre d'affectation (A, B, C…) pour le lettrage grand-livre
 
   /// Phase 6 (M1) — pièce comptable d'origine + traçabilité de la source.
   /// `sourceType`/`sourceId` garantissent l'idempotence (une opération = une pièce).
@@ -768,51 +768,51 @@ model Produit {
   cout        Decimal     @default(0) @db.Decimal(12, 2)
   tva         Decimal     @default(20) @db.Decimal(5, 2)
   stockMin    Decimal     @default(0) @db.Decimal(10, 2)
-  imageUrl    String?     // URL ou dataURL base64
+  imageUrl    String? // URL ou dataURL base64
   actif       Boolean     @default(true)
-  achatable   Boolean     @default(true)   // peut être commandé fournisseur
-  vendable    Boolean     @default(true)   // peut être vendu au client
+  achatable   Boolean     @default(true) // peut être commandé fournisseur
+  vendable    Boolean     @default(true) // peut être vendu au client
 
   // Champs avancés (legacy)
-  sousType             String?  // deprecated — remplacé par le type enum
+  sousType             String? // deprecated — remplacé par le type enum
   politiqueFacturation String?
   uniteAchat           String?
-  etiquettes           String?  // Tags libres séparés par virgule (legacy)
-  notesInternes        String?  @db.Text
+  etiquettes           String? // Tags libres séparés par virgule (legacy)
+  notesInternes        String? @db.Text
   compteVente          String?
   compteAchat          String?
 
   // Nouveaux champs spec
-  marque           String?
-  codeBarres       String?
-  sousCategorie    String?
-  tags             String[]     // Array PostgreSQL
+  marque        String?
+  codeBarres    String?
+  sousCategorie String?
+  tags          String[] // Array PostgreSQL
 
   // Toggles
-  gererStock       Boolean  @default(true)
+  gererStock Boolean @default(true)
 
   // Stock enrichi
-  stockActuel      Decimal  @default(0) @db.Decimal(10, 2)
-  stockMax         Decimal? @db.Decimal(10, 2)
-  emplacement      String?
+  stockActuel         Decimal     @default(0) @db.Decimal(10, 2)
+  stockMax            Decimal?    @db.Decimal(10, 2)
+  emplacement         String?
   methodeValorisation StockMethod @default(CMUP)
-  delaiReappro     Int      @default(7)
+  delaiReappro        Int         @default(7)
 
   // Achats fournisseur
-  fournisseurPrincipalId   String?
-  fournisseurPrincipal     Fournisseur? @relation("FournisseurProduits", fields: [fournisseurPrincipalId], references: [id])
-  refFournisseur           String?
-  prixAchatHT              Decimal?  @db.Decimal(12, 2)
-  delaiLivraison           Int?
-  qteMinCommande           Decimal   @default(1) @db.Decimal(10, 2)
-  unitAchatFournisseur     String?
+  fournisseurPrincipalId String?
+  fournisseurPrincipal   Fournisseur? @relation("FournisseurProduits", fields: [fournisseurPrincipalId], references: [id])
+  refFournisseur         String?
+  prixAchatHT            Decimal?     @db.Decimal(12, 2)
+  delaiLivraison         Int?
+  qteMinCommande         Decimal      @default(1) @db.Decimal(10, 2)
+  unitAchatFournisseur   String?
 
   // Comptabilité étendue
-  compteStock   String?
-  tvaDed        Decimal  @default(20) @db.Decimal(5, 2)
+  compteStock String?
+  tvaDed      Decimal @default(20) @db.Decimal(5, 2)
 
   // Statut
-  statut        String   @default("ACTIF")  // ACTIF | ARCHIVE | BROUILLON
+  statut String @default("ACTIF") // ACTIF | ARCHIVE | BROUILLON
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -823,11 +823,12 @@ model Produit {
   lignesFacture           LigneFacture[]
   lignesAvoir             LigneAvoir[]
   lignesAchat             LigneAchat[]
-  compositions            ProduitComposition[]   // BOM matières (MatierePremiere)
-  gamme                   GammeEtape[]           // Gamme opératoire
-  fournisseursAlternatifs FournisseurProduit[]   // Fournisseurs alternatifs
-  mouvementsStock         MouvementStock[]       @relation("ProduitMouvementsStock")
+  compositions            ProduitComposition[] // BOM matières (MatierePremiere)
+  gamme                   GammeEtape[] // Gamme opératoire
+  fournisseursAlternatifs FournisseurProduit[] // Fournisseurs alternatifs
+  mouvementsStock         MouvementStock[]     @relation("ProduitMouvementsStock")
   lignesInventaire        LigneInventaire[]
+  machineComposants       MachineComposant[]
 
   @@index([type])
   @@index([actif])
@@ -852,7 +853,7 @@ model Stock {
 
 model MouvementStock {
   id        String        @id @default(cuid())
-  stockId   String?       // Nullable pour backward compat (anciens mouvements via Stock)
+  stockId   String? // Nullable pour backward compat (anciens mouvements via Stock)
   type      MouvementType @default(ENTREE) // Champ legacy — gardé pour compat
   quantite  Decimal       @db.Decimal(10, 2)
   motif     String?
@@ -860,33 +861,33 @@ model MouvementStock {
   date      DateTime      @default(now())
 
   // ── Champs enrichis (module Stock & Mouvements v2) ───────────────────────────
-  numero          String?        @unique  // MVT-2026-00142
-  typeMvt         TypeMouvement? // Enum riche remplaçant `type` pour les nouveaux mvts
-  sens            String?        // "ENTREE" | "SORTIE" | "NEUTRE"
-  stockAvant      Decimal?       @db.Decimal(10, 2)
-  stockApres      Decimal?       @db.Decimal(10, 2)
-  prixUnitaire    Decimal?       @db.Decimal(12, 2)
-  valeurTotal     Decimal?       @db.Decimal(14, 2)
+  numero            String?        @unique // MVT-2026-00142
+  typeMvt           TypeMouvement? // Enum riche remplaçant `type` pour les nouveaux mvts
+  sens              String? // "ENTREE" | "SORTIE" | "NEUTRE"
+  stockAvant        Decimal?       @db.Decimal(10, 2)
+  stockApres        Decimal?       @db.Decimal(10, 2)
+  prixUnitaire      Decimal?       @db.Decimal(12, 2)
+  valeurTotal       Decimal?       @db.Decimal(14, 2)
   emplacementSource String?
   emplacementDest   String?
-  raison          String?        // Motif libre ou enum
-  notes           String?        @db.Text
+  raison            String? // Motif libre ou enum
+  notes             String?        @db.Text
 
   // Liens documents sources
-  bonReceptionId     String?    // Pas de relation (BonReception non implémenté)
-  ordreFabricationId String?    // Référence à OrdreFabrication
+  bonReceptionId     String? // Pas de relation (BonReception non implémenté)
+  ordreFabricationId String? // Référence à OrdreFabrication
   inventaireId       String?
 
   // Auteur
   createdById String?
-  produitId   String?  // Lien direct au produit (nouveau pattern)
+  produitId   String? // Lien direct au produit (nouveau pattern)
 
   createdAt DateTime @default(now())
 
-  stock      Stock?       @relation(fields: [stockId], references: [id])
-  produit    Produit?     @relation("ProduitMouvementsStock", fields: [produitId], references: [id])
-  inventaire Inventaire?  @relation(fields: [inventaireId], references: [id])
-  createdBy  User?        @relation("UserMouvementsStock", fields: [createdById], references: [id])
+  stock      Stock?      @relation(fields: [stockId], references: [id])
+  produit    Produit?    @relation("ProduitMouvementsStock", fields: [produitId], references: [id])
+  inventaire Inventaire? @relation(fields: [inventaireId], references: [id])
+  createdBy  User?       @relation("UserMouvementsStock", fields: [createdById], references: [id])
 
   @@index([stockId])
   @@index([produitId])
@@ -898,30 +899,31 @@ model MouvementStock {
 }
 
 model Fournisseur {
-  id        String          @id @default(cuid())
-  code      String          @unique
-  nom       String
-  type      FournisseurType @default(FOURNISSEUR)
-  email     String?
-  telephone String?
-  adresse   String?
-  ville     String?
-  pays      String?  @default("Maroc")
-  ice       String?
+  id             String          @id @default(cuid())
+  code           String          @unique
+  nom            String
+  type           FournisseurType @default(FOURNISSEUR)
+  email          String?
+  telephone      String?
+  adresse        String?
+  ville          String?
+  pays           String?         @default("Maroc")
+  ice            String?
   notes          String?
-  actif          Boolean @default(true)
-  delaiLivraison Int?    // délai de livraison standard en jours
+  actif          Boolean         @default(true)
+  delaiLivraison Int? // délai de livraison standard en jours
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  achats              Achat[]
-  variantes           MatiereVariante[]
-  matieresPrincipales MatierePremiere[]    @relation("FournisseurPrincipalMatieres")
-  commandesReappro    CommandeReappro[]
-  produitsPrincipaux  Produit[]            @relation("FournisseurProduits")
-  produitsFournis     FournisseurProduit[]
+  achats               Achat[]
+  variantes            MatiereVariante[]
+  matieresPrincipales  MatierePremiere[]    @relation("FournisseurPrincipalMatieres")
+  commandesReappro     CommandeReappro[]
+  produitsPrincipaux   Produit[]            @relation("FournisseurProduits")
+  produitsFournis      FournisseurProduit[]
   facturesFournisseurs FactureFournisseur[]
+  machines             Machine[]
 
   @@index([actif])
   @@index([type])
@@ -934,19 +936,19 @@ model Achat {
   fournisseur   String
   fournisseurId String?
   objet         String?
-  statut      AchatStatut @default(BROUILLON)
-  date        DateTime    @default(now())
-  livraison   DateTime?
-  notes       String?
-  sousTotal   Decimal     @db.Decimal(14, 2)
-  montantTva  Decimal     @db.Decimal(14, 2)
-  total       Decimal     @db.Decimal(14, 2)
+  statut        AchatStatut @default(BROUILLON)
+  date          DateTime    @default(now())
+  livraison     DateTime?
+  notes         String?
+  sousTotal     Decimal     @db.Decimal(14, 2)
+  montantTva    Decimal     @db.Decimal(14, 2)
+  total         Decimal     @db.Decimal(14, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  lignes          LigneAchat[]
-  fournisseurRel  Fournisseur? @relation(fields: [fournisseurId], references: [id])
+  lignes               LigneAchat[]
+  fournisseurRel       Fournisseur?         @relation(fields: [fournisseurId], references: [id])
   facturesFournisseurs FactureFournisseur[]
 
   @@index([statut])
@@ -989,8 +991,8 @@ model FactureFournisseur {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  fournisseurRel Fournisseur?             @relation(fields: [fournisseurId], references: [id])
-  achat          Achat?                   @relation(fields: [achatId], references: [id])
+  fournisseurRel Fournisseur?              @relation(fields: [fournisseurId], references: [id])
+  achat          Achat?                    @relation(fields: [achatId], references: [id])
   lignes         LigneFactureFournisseur[]
   paiements      PaiementFournisseur[]
 
@@ -1040,8 +1042,8 @@ model LigneAchat {
   id           String  @id @default(cuid())
   achatId      String
   produitId    String?
-  matiereId    String?   // lien vers MatierePremiere
-  varianteId   String?   // lien vers MatiereVariante
+  matiereId    String? // lien vers MatierePremiere
+  varianteId   String? // lien vers MatiereVariante
   ordre        Int     @default(0)
   designation  String
   quantite     Decimal @db.Decimal(10, 2)
@@ -1049,7 +1051,7 @@ model LigneAchat {
   tva          Decimal @default(20) @db.Decimal(5, 2)
   remise       Decimal @default(0) @db.Decimal(5, 2)
   total        Decimal @db.Decimal(14, 2)
-  stockMaj     Boolean @default(false)  // true si stock déjà mis à jour
+  stockMaj     Boolean @default(false) // true si stock déjà mis à jour
 
   achat    Achat            @relation(fields: [achatId], references: [id], onDelete: Cascade)
   produit  Produit?         @relation(fields: [produitId], references: [id])
@@ -1103,9 +1105,9 @@ model MatierePremiere {
   id              String   @id @default(cuid())
   reference       String   @unique
   designation     String
-  matiere         String   // "Aluminium composite", "Acier inox"...
-  unite           String   // "plaque", "barre", "rouleau"...
-  dimensions      String?  // "4000x1500x4"
+  matiere         String // "Aluminium composite", "Acier inox"...
+  unite           String // "plaque", "barre", "rouleau"...
+  dimensions      String? // "4000x1500x4"
   couleur         String?
   finition        String?
   marque          String?
@@ -1120,7 +1122,7 @@ model MatierePremiere {
   // Champs réapprovisionnement
   stockMinAlerte         Decimal? @default(0) @db.Decimal(10, 2)
   stockMax               Decimal? @db.Decimal(10, 2)
-  delaiReappro           Int?     // délai fournisseur en jours
+  delaiReappro           Int? // délai fournisseur en jours
   qteMinCommande         Decimal? @db.Decimal(10, 2) // QMC
   fournisseurPrincipalId String?
 
@@ -1131,10 +1133,12 @@ model MatierePremiere {
   stockMatiere         StockMatiere[]
   lignesAchat          LigneAchat[]
   compositions         ProduitComposition[]
-  fournisseurPrincipal Fournisseur?          @relation("FournisseurPrincipalMatieres", fields: [fournisseurPrincipalId], references: [id])
+  fournisseurPrincipal Fournisseur?         @relation("FournisseurPrincipalMatieres", fields: [fournisseurPrincipalId], references: [id])
   lignesReappro        LigneReappro[]
   stocksEnAttente      StockEnAttente[]
   alertesReappro       AlerteReappro[]
+  parametresDecoupe    ParametreDecoupe[]
+  jobsProduction       JobProduction[]
 
   @@index([matiere])
   @@index([actif])
@@ -1157,8 +1161,8 @@ model MatiereVariante {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  matiere      MatierePremiere @relation(fields: [matiereId], references: [id], onDelete: Cascade)
-  fournisseur  Fournisseur?    @relation(fields: [fournisseurId], references: [id])
+  matiere      MatierePremiere      @relation(fields: [matiereId], references: [id], onDelete: Cascade)
+  fournisseur  Fournisseur?         @relation(fields: [fournisseurId], references: [id])
   stockMatiere StockMatiere[]
   compositions ProduitComposition[]
   lignesAchat  LigneAchat[]
@@ -1177,8 +1181,8 @@ model StockMatiere {
   emplacement String   @default("Principal")
   updatedAt   DateTime @updatedAt
 
-  matiere    MatierePremiere? @relation(fields: [matiereId], references: [id])
-  variante   MatiereVariante? @relation(fields: [varianteId], references: [id])
+  matiere    MatierePremiere?   @relation(fields: [matiereId], references: [id])
+  variante   MatiereVariante?   @relation(fields: [varianteId], references: [id])
   mouvements MouvementMatiere[]
 
   @@unique([matiereId, emplacement])
@@ -1193,8 +1197,8 @@ model MouvementMatiere {
   type      MouvementType
   quantite  Decimal       @db.Decimal(10, 2)
   motif     String?
-  reference String?       // n° bon de commande / OF
-  prix      Decimal?      @db.Decimal(12, 2)  // prix unitaire à cette date
+  reference String? // n° bon de commande / OF
+  prix      Decimal?      @db.Decimal(12, 2) // prix unitaire à cette date
   date      DateTime      @default(now())
   createdAt DateTime      @default(now())
 
@@ -1215,15 +1219,15 @@ model CommandeReappro {
   statut            StatutReappro @default(BROUILLON)
   source            String        @default("MANUEL") // "AUTO" | "MANUEL"
   dateConfirmation  DateTime?
-  dateReceptionPrev DateTime?     // dateConfirmation + delaiLivraison
+  dateReceptionPrev DateTime? // dateConfirmation + delaiLivraison
   notes             String?
   createdById       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  fournisseur Fournisseur    @relation(fields: [fournisseurId], references: [id])
-  lignes      LigneReappro[]
+  fournisseur     Fournisseur      @relation(fields: [fournisseurId], references: [id])
+  lignes          LigneReappro[]
   stocksEnAttente StockEnAttente[]
 
   @@index([statut])
@@ -1234,7 +1238,7 @@ model CommandeReappro {
 
 /// Ligne d'une commande de réapprovisionnement fournisseur
 model LigneReappro {
-  id              String @id @default(cuid())
+  id              String  @id @default(cuid())
   commandeId      String
   matiereId       String
   quantiteSuggere Decimal @db.Decimal(10, 2) // Calculé par le moteur
@@ -1242,7 +1246,7 @@ model LigneReappro {
   unite           String
   prixUnitaire    Decimal @db.Decimal(12, 2)
   total           Decimal @db.Decimal(14, 2) // quantite × prixUnitaire
-  exclue          Boolean @default(false)    // ligne exclue de la commande
+  exclue          Boolean @default(false) // ligne exclue de la commande
 
   commande CommandeReappro @relation(fields: [commandeId], references: [id], onDelete: Cascade)
   matiere  MatierePremiere @relation(fields: [matiereId], references: [id])
@@ -1271,12 +1275,12 @@ model StockEnAttente {
 
 /// Alerte de réapprovisionnement (RUPTURE ou STOCK_BAS)
 model AlerteReappro {
-  id           String   @id @default(cuid())
-  matiereId    String
-  type         String   // "RUPTURE" | "STOCK_BAS"
+  id            String  @id @default(cuid())
+  matiereId     String
+  type          String // "RUPTURE" | "STOCK_BAS"
   joursRestants Int?
-  traitee      Boolean  @default(false)
-  commandeId   String?  // lien vers la CommandeReappro créée
+  traitee       Boolean @default(false)
+  commandeId    String? // lien vers la CommandeReappro créée
 
   createdAt DateTime @default(now())
 
@@ -1290,20 +1294,20 @@ model AlerteReappro {
 // ─── Inventaire physique ──────────────────────────────────────────────────────
 
 model Inventaire {
-  id          String            @id @default(cuid())
-  numero      String            @unique  // INV-2026-004
-  statut      StatutInventaire  @default(EN_COURS)
-  perimetre   String?           // "TOUT" | "CATEGORIE" | "EMPLACEMENT"
-  categorieId String?           // Filtre catégorie si perimetre=CATEGORIE
-  notes       String?           @db.Text
-  dateDebut   DateTime          @default(now())
+  id          String           @id @default(cuid())
+  numero      String           @unique // INV-2026-004
+  statut      StatutInventaire @default(EN_COURS)
+  perimetre   String? // "TOUT" | "CATEGORIE" | "EMPLACEMENT"
+  categorieId String? // Filtre catégorie si perimetre=CATEGORIE
+  notes       String?          @db.Text
+  dateDebut   DateTime         @default(now())
   dateFin     DateTime?
   createdById String?
 
   createdAt DateTime @default(now())
 
-  lignes      LigneInventaire[]
-  mouvements  MouvementStock[]
+  lignes     LigneInventaire[]
+  mouvements MouvementStock[]
 
   @@index([statut])
   @@index([createdAt])
@@ -1311,14 +1315,14 @@ model Inventaire {
 }
 
 model LigneInventaire {
-  id              String     @id @default(cuid())
-  inventaireId    String
-  produitId       String
-  stockTheorique  Decimal    @db.Decimal(10, 2)  // Snapshot au moment de création
-  stockReel       Decimal?   @db.Decimal(10, 2)  // Saisi après comptage physique
-  ecart           Decimal?   @db.Decimal(10, 2)  // stockReel - stockTheorique
-  valide          Boolean    @default(false)
-  notes           String?
+  id             String   @id @default(cuid())
+  inventaireId   String
+  produitId      String
+  stockTheorique Decimal  @db.Decimal(10, 2) // Snapshot au moment de création
+  stockReel      Decimal? @db.Decimal(10, 2) // Saisi après comptage physique
+  ecart          Decimal? @db.Decimal(10, 2) // stockReel - stockTheorique
+  valide         Boolean  @default(false)
+  notes          String?
 
   inventaire Inventaire @relation(fields: [inventaireId], references: [id], onDelete: Cascade)
   produit    Produit    @relation(fields: [produitId], references: [id])
@@ -1352,7 +1356,7 @@ model GammeEtape {
   produitId   String
   ordre       Int     @default(0)
   operation   String
-  poste       String  // Atelier découpe | Impression | Pose | Finition
+  poste       String // Atelier découpe | Impression | Pose | Finition
   tempsMn     Decimal @db.Decimal(8, 2) // temps en minutes
   tauxHoraire Decimal @db.Decimal(10, 2) // DH/heure
 
@@ -1364,14 +1368,14 @@ model GammeEtape {
 
 /// Fournisseurs alternatifs d'un produit
 model FournisseurProduit {
-  id            String   @id @default(cuid())
-  produitId     String
-  fournisseurId String
+  id             String   @id @default(cuid())
+  produitId      String
+  fournisseurId  String
   refFournisseur String?
-  prixAchatHT   Decimal? @db.Decimal(12, 2)
+  prixAchatHT    Decimal? @db.Decimal(12, 2)
   delaiLivraison Int?
   qteMinCommande Decimal? @db.Decimal(10, 2)
-  principal     Boolean  @default(false)
+  principal      Boolean  @default(false)
 
   produit     Produit     @relation(fields: [produitId], references: [id], onDelete: Cascade)
   fournisseur Fournisseur @relation(fields: [fournisseurId], references: [id])
@@ -1465,11 +1469,12 @@ model Projet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  client      Client    @relation(fields: [clientId], references: [id])
-  responsable Employe?  @relation("ProjetResponsable", fields: [responsableId], references: [id])
-  taches      Tache[]
-  depenses    Depense[]
-  factures    Facture[]
+  client         Client          @relation(fields: [clientId], references: [id])
+  responsable    Employe?        @relation("ProjetResponsable", fields: [responsableId], references: [id])
+  taches         Tache[]
+  depenses       Depense[]
+  factures       Facture[]
+  jobsProduction JobProduction[]
 
   @@index([clientId])
   @@index([statut])
@@ -1582,16 +1587,16 @@ enum CongeStatut {
 }
 
 model DemandeConge {
-  id        String      @id @default(cuid())
-  employeId String
-  type      CongeType   @default(CONGE_PAYE)
-  statut    CongeStatut @default(DEMANDE)
-  dateDebut DateTime    @db.Date
-  dateFin   DateTime    @db.Date
-  nbJours   Decimal     @db.Decimal(5, 2) // jours ouvrés (peut être fractionné)
-  motif     String?
-  decidePar String?
-  decideLe  DateTime?
+  id                  String      @id @default(cuid())
+  employeId           String
+  type                CongeType   @default(CONGE_PAYE)
+  statut              CongeStatut @default(DEMANDE)
+  dateDebut           DateTime    @db.Date
+  dateFin             DateTime    @db.Date
+  nbJours             Decimal     @db.Decimal(5, 2) // jours ouvrés (peut être fractionné)
+  motif               String?
+  decidePar           String?
+  decideLe            DateTime?
   commentaireDecision String?
 
   createdAt DateTime @default(now())
@@ -1610,7 +1615,7 @@ model SoldeConge {
   employeId String
   annee     Int
   acquis    Decimal @default(18) @db.Decimal(6, 2) // 1,5 j / mois travaillé
-  pris      Decimal @default(0)  @db.Decimal(6, 2)
+  pris      Decimal @default(0) @db.Decimal(6, 2)
 
   updatedAt DateTime @updatedAt
 
@@ -1622,17 +1627,17 @@ model SoldeConge {
 }
 
 model Contrat {
-  id             String    @id @default(cuid())
-  employeId      String
-  type           String    @default("CDI") // CDI | CDD | STAGE | INTERIM | FREELANCE
-  dateDebut      DateTime  @db.Date
-  dateFin        DateTime? @db.Date
-  salaireMensuel Decimal?  @db.Decimal(12, 2)
-  poste          String?
-  tempsPartielPct Decimal  @default(100) @db.Decimal(5, 2)
-  fichierUrl     String?
-  actif          Boolean   @default(true)
-  notes          String?
+  id              String    @id @default(cuid())
+  employeId       String
+  type            String    @default("CDI") // CDI | CDD | STAGE | INTERIM | FREELANCE
+  dateDebut       DateTime  @db.Date
+  dateFin         DateTime? @db.Date
+  salaireMensuel  Decimal?  @db.Decimal(12, 2)
+  poste           String?
+  tempsPartielPct Decimal   @default(100) @db.Decimal(5, 2)
+  fichierUrl      String?
+  actif           Boolean   @default(true)
+  notes           String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1668,7 +1673,7 @@ model Presence {
 /// `nextNumero()` fait un UPDATE ... valeur = valeur + 1 (verrou de ligne) →
 /// séquence continue sans trou ni collision, remise à zéro chaque année.
 model DocumentCounter {
-  scope     String   // "DEVIS" | "COMMANDE" | "FACTURE" | "ACHAT" | "ECRITURE:OD" …
+  scope     String // "DEVIS" | "COMMANDE" | "FACTURE" | "ACHAT" | "ECRITURE:OD" …
   annee     Int
   valeur    Int      @default(0)
   updatedAt DateTime @updatedAt
@@ -1704,7 +1709,7 @@ model KpiDaily {
 /// Agrégation mensuelle pour graphiques longue période
 model KpiMonthly {
   id       String  @id @default(cuid())
-  month    Int     // 1-12
+  month    Int // 1-12
   year     Int
   revenue  Decimal @default(0) @db.Decimal(14, 2)
   expenses Decimal @default(0) @db.Decimal(14, 2)
@@ -1724,11 +1729,11 @@ model KpiMonthly {
 model ActivityLog {
   id         String   @id @default(cuid())
   userId     String?
-  action     String   // "CREATE" | "UPDATE" | "DELETE" | "LOGIN" | "EXPORT"
-  entityType String?  // "Client" | "Facture" | "Projet" …
+  action     String // "CREATE" | "UPDATE" | "DELETE" | "LOGIN" | "EXPORT"
+  entityType String? // "Client" | "Facture" | "Projet" …
   entityId   String?
-  label      String?  // description lisible ex: "Facture FAC-2026-001 créée"
-  metadata   Json?    // données supplémentaires
+  label      String? // description lisible ex: "Facture FAC-2026-001 créée"
+  metadata   Json? // données supplémentaires
   createdAt  DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id])
@@ -1756,7 +1761,6 @@ model AuditLog {
   @@index([entityType, entityId])
   @@map("audit_logs")
 }
-
 
 // ═════════════════════════════════════════════════════════════════════════════
 // MODULE CRM — PIPELINE & AGENDA
@@ -1807,7 +1811,7 @@ model RendezVous {
 
 /// Fichiers — polymorphique (entityType + entityId, sans FK Prisma)
 model Fichier {
-  id         String   @id @default(cuid())
+  id         String  @id @default(cuid())
   nom        String
   url        String
   mimeType   String?
@@ -1820,4 +1824,150 @@ model Fichier {
 
   @@index([entityType, entityId])
   @@map("fichiers")
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// MODULE MACHINES — Parc machines de production (Phase 1 — Cœur machine)
+// ═════════════════════════════════════════════════════════════════════════════
+
+enum MachineType {
+  LASER_CO2
+  CNC_ROUTER
+  IMPRIMANTE_UV
+  GRAVEUR
+  AUTRE
+}
+
+enum JobProductionStatut {
+  PLANIFIE
+  EN_COURS
+  TERMINE
+  ANNULE
+}
+
+/// Machine de production (laser CO2, CNC router…).
+/// `tauxHoraire` : coût interne DH/h pour le chiffrage des devis.
+/// `heuresUsage` : compteur cumulé, incrémenté une seule fois à la clôture
+/// d'un JobProduction (garanti par `JobProduction.compteurApplique`).
+model Machine {
+  id             String      @id @default(cuid())
+  nom            String
+  type           MachineType @default(AUTRE)
+  modele         String?
+  marque         String?
+  numeroSerie    String?
+  fournisseurId  String?
+  localisation   String?
+  surfaceTravail String? // ex : "1500x1000"
+  puissance      String? // ex : "130W" / "3kW"
+  dateAchat      DateTime?
+  prixAchat      Decimal?    @db.Decimal(14, 2)
+  garantieFin    DateTime?
+  tauxHoraire    Decimal     @default(0) @db.Decimal(10, 2)
+  heuresUsage    Float       @default(0)
+  actif          Boolean     @default(true)
+  notes          String?     @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fournisseur Fournisseur?       @relation(fields: [fournisseurId], references: [id])
+  composants  MachineComposant[]
+  parametres  ParametreDecoupe[]
+  jobs        JobProduction[]
+
+  @@index([type])
+  @@index([actif])
+  @@index([fournisseurId])
+  @@map("machines")
+}
+
+/// Consommable / pièce d'usure d'une machine (tube laser, lentille, miroirs,
+/// fraises, plateau martyr…). Reliable au catalogue Produit pour suivre le stock.
+model MachineComposant {
+  id                       String    @id @default(cuid())
+  machineId                String
+  libelle                  String
+  produitId                String?
+  dureeVieHeures           Float?
+  heuresDepuisRemplacement Float     @default(0)
+  dateDernierRemplacement  DateTime?
+  stockMini                Decimal   @default(0) @db.Decimal(10, 2)
+  notes                    String?
+  actif                    Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  machine Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  produit Produit? @relation(fields: [produitId], references: [id])
+
+  @@index([machineId])
+  @@index([produitId])
+  @@map("machine_composants")
+}
+
+/// Recette de découpe : réglages (puissance / vitesse / passes) et coûts
+/// par matière × épaisseur × machine. La matière vient d'une fiche
+/// MatierePremiere OU d'un simple texte libre (`matiereLibre`).
+model ParametreDecoupe {
+  id                String   @id @default(cuid())
+  machineId         String
+  matierePremiereId String?
+  matiereLibre      String?
+  epaisseurMm       Float
+  puissancePct      Int?
+  vitesse           Int?
+  passes            Int      @default(1)
+  coutM2            Decimal? @db.Decimal(12, 2)
+  coutMinute        Decimal? @db.Decimal(12, 2)
+  notes             String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  machine         Machine          @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  matierePremiere MatierePremiere? @relation(fields: [matierePremiereId], references: [id])
+
+  @@index([machineId])
+  @@index([matierePremiereId])
+  @@map("parametres_decoupe")
+}
+
+/// Job de production réalisé sur une machine, rattaché en option à un projet.
+/// À `statut = TERMINE` : `Machine.heuresUsage += tempsReelMin / 60`, une
+/// seule fois (idempotence garantie par `compteurApplique`).
+model JobProduction {
+  id                String              @id @default(cuid())
+  numero            String              @unique
+  machineId         String
+  projetId          String?
+  matierePremiereId String?
+  titre             String
+  description       String?
+  matiereLibre      String?
+  epaisseurMm       Float?
+  quantite          Int                 @default(1)
+  longueurDecoupeM  Float?
+  surfaceM2         Float?
+  tempsEstimeMin    Int?
+  tempsReelMin      Int?
+  statut            JobProductionStatut @default(PLANIFIE)
+  compteurApplique  Boolean             @default(false)
+  fichierUrl        String?
+  dateDebut         DateTime?
+  dateFin           DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  machine         Machine          @relation(fields: [machineId], references: [id])
+  projet          Projet?          @relation(fields: [projetId], references: [id])
+  matierePremiere MatierePremiere? @relation(fields: [matierePremiereId], references: [id])
+
+  @@index([machineId])
+  @@index([projetId])
+  @@index([statut])
+  @@index([createdAt])
+  @@map("jobs_production")
 }

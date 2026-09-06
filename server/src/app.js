@@ -55,6 +55,8 @@ import planComptableRoutes  from './routes/planComptable.routes.js';
 import matieresRoutes       from './routes/matieres.routes.js';
 import stockConfigRoutes    from './routes/stockConfig.routes.js';
 import reapproRoutes        from './routes/reappro.routes.js';
+import machinesRoutes       from './routes/machines.routes.js';
+import decoupeRoutes        from './routes/decoupe.routes.js';
 import uploadRoutes       from './routes/upload.routes.js';
 import { errorHandler }    from './middleware/errorHandler.js';
 
@@ -137,6 +139,8 @@ export const createApp = () => {
   app.use('/api/matieres',        matieresRoutes);
   app.use('/api/stock-config',    stockConfigRoutes);
   app.use('/api/reappro',         reapproRoutes);
+  app.use('/api/machines',        machinesRoutes);
+  app.use('/api/decoupe',         decoupeRoutes);
   app.use('/api/upload',       uploadRoutes);
 
   // ── Health check ──────────────────────────────────────────────────────────

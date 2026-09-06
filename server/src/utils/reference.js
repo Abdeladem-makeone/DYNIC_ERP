@@ -11,6 +11,7 @@ const DOC_PREFIX = {
   AVOIR:    'AVR',
   ACHAT:    'BC',
   FACTURE_FOURNISSEUR: 'FF',
+  MACHINE_JOB: 'JOB',
 };
 
 /**
