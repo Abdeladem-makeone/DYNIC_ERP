@@ -117,6 +117,7 @@ const ALL_GROUPS: NavGroup[] = [
     items: [
       { title: "Employés", path: "/equipe/employes", icon: Users },
       { title: "Présence", path: "/equipe/presence", icon: UserCheck },
+      { title: "RH — Congés & paie", path: "/equipe/rh", icon: CalendarDays },
       { title: "Rôles",    path: "/equipe/roles",    icon: Shield },
     ],
   },

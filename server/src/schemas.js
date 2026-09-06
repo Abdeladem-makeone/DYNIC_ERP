@@ -138,6 +138,35 @@ export const fichierCreateSchema = z.object({
   data:       z.string().regex(/^data:[^;]+;base64,.+/, 'Attendu : data:<mime>;base64,<contenu>'),
 }).passthrough();
 
+// ─── RH — congés & contrats (M9) ─────────────────────────────────────────────
+
+export const congeCreateSchema = z.object({
+  employeId: z.string().min(1, 'Employé requis'),
+  type:      z.enum(['CONGE_PAYE', 'MALADIE', 'SANS_SOLDE', 'RECUPERATION', 'AUTRE']).optional(),
+  dateDebut: z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
+  dateFin:   z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
+  nbJours:   z.union([z.number().positive(), z.string().regex(/^\d+(\.\d+)?$/)]).optional(),
+  motif:     z.string().max(500).optional(),
+}).passthrough();
+
+export const congeDecisionSchema = z.object({
+  decision:    z.enum(['APPROUVE', 'REFUSE']),
+  commentaire: z.string().max(500).optional(),
+}).passthrough();
+
+export const contratCreateSchema = z.object({
+  employeId:      z.string().min(1, 'Employé requis'),
+  type:           z.enum(['CDI', 'CDD', 'STAGE', 'INTERIM', 'FREELANCE']).optional(),
+  dateDebut:      z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide'),
+  dateFin:        z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide').optional(),
+  salaireMensuel: z.union([z.number().nonnegative(), z.string().regex(/^\d+(\.\d+)?$/)]).optional(),
+  poste:          z.string().max(120).optional(),
+  tempsPartielPct: z.union([z.number().min(1).max(100), z.string().regex(/^\d+(\.\d+)?$/)]).optional(),
+  fichierUrl:     z.string().optional(),
+  actif:          z.boolean().optional(),
+  notes:          z.string().optional(),
+}).passthrough();
+
 // ─── Factures fournisseurs / dettes (M10) ────────────────────────────────────
 
 export const factureFournisseurCreateSchema = z.object({

@@ -51,6 +51,7 @@ import FeuilleTempsPage from "./pages/services/FeuilleTempsPage";
 import DiscussionPage from "./pages/productivite/DiscussionPage";
 import EmployesPage from "./pages/equipe/EmployesPage";
 import PresencePage from "./pages/equipe/PresencePage";
+import RHPage from "./pages/equipe/RHPage";
 import RolesPage from "./pages/equipe/RolesPage";
 import KPIPage from "./pages/analyse/KPIPage";
 import RapportsPage from "./pages/analyse/RapportsPage";
@@ -213,6 +214,7 @@ const App = () => (
           {/* ── Équipe ── */}
           <Route path="/equipe/employes" element={<Wrap><EmployesPage /></Wrap>} />
           <Route path="/equipe/presence" element={<Wrap><PresencePage /></Wrap>} />
+          <Route path="/equipe/rh"       element={<Wrap><RHPage /></Wrap>} />
           <Route path="/equipe/roles"    element={<Wrap><RolesPage /></Wrap>} />
 
           {/* ── Profil & Paramètres ── */}
