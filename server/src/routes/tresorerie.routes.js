@@ -7,8 +7,9 @@ const router = Router();
 
 router.use(verifyJWT);
 
-router.get('/cashflow',     checkRole('finance', 'read'), tresorerieController.cashflow);
-router.get('/solde',        checkRole('finance', 'read'), tresorerieController.solde);
+router.get('/cashflow',      checkRole('finance', 'read'), tresorerieController.cashflow);
+router.get('/solde',         checkRole('finance', 'read'), tresorerieController.solde);
+router.get('/previsionnel',  checkRole('finance', 'read'), tresorerieController.previsionnel);
 router.get('/transactions', checkRole('finance', 'read'), tresorerieController.transactions);
 
 export default router;

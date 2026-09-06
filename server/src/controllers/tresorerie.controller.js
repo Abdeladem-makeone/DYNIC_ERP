@@ -17,6 +17,12 @@ export const tresorerieController = {
     } catch (e) { next(e); }
   },
 
+  async previsionnel(req, res, next) {
+    try {
+      res.json(await tresorerieService.previsionnel({ jours: parseInt(req.query.jours) || 90 }));
+    } catch (e) { next(e); }
+  },
+
   async transactions(req, res, next) {
     try {
       const limit = parseInt(req.query.limit) || 30;

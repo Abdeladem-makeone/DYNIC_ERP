@@ -300,4 +300,4 @@ Chacun est un mini-projet, à prioriser selon le besoin réel. À **cadrer** ava
 - [x] Phase 8 — Envoi & relances (M6, M13) — test:all vert (106 API + 36 e2e)
 - [x] Phase 9 — Audit trail & pièces jointes (M11, M12) — test:all vert (101 API + 36 e2e)
 - [~] Phase 10 — UX & résilience — UX-1 (reconnexion sans redirection + NetworkError), UX-3 (ConfirmDialog partout), UX-4 (bandeau mentions légales), a11y (skip-link, landmark) faits ; UX-2 : pagination serveur + `/factures/stats` sur **Facturation** (référence) + param `search` API devis/commandes/factures — reste à recâbler Devis/Commandes/Achats/Clients/Produits ; UX-6 (sweep i18n, éditeur mobile) différé. test:all vert (110 API + 36 e2e)
-- [ ] Phase 11 — Modules restants (M5, M8, M9, M10, M14)
+- [~] Phase 11 — Modules restants : [x] M14 Trésorerie prévisionnelle (`/api/tresorerie/previsionnel`, PrevisionsPage réécrite sur données réelles) — test:all vert (113 API + 36 e2e) ; [ ] M5 multi-devise, M8 états réglementaires, M9 RH, M10 dettes fournisseurs / 3-way match (à cadrer)

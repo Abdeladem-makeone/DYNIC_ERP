@@ -83,6 +83,122 @@ export const tresorerieService = {
   },
 
   /**
+   * Trésorerie prévisionnelle (M14) sur `jours` (défaut 90).
+   * Part du solde canonique, y ajoute les encaissements attendus (soldes de
+   * factures non réglées à leur échéance) et retranche les décaissements
+   * attendus (dépenses en attente + achats non réglés). Les échéances passées
+   * sont regroupées en « immédiat » (semaine 0).
+   */
+  async previsionnel({ jours = 90 } = {}) {
+    const j = Math.min(Math.max(Number(jours) || 90, 7), 365);
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    const horizon = new Date(now); horizon.setDate(horizon.getDate() + j);
+
+    const { solde: soldeActuel } = await this.solde();
+
+    const [factures, depenses, achats] = await Promise.all([
+      prisma.facture.findMany({
+        where:  { statut: { notIn: ['PAYEE', 'ANNULEE'] } },
+        select: { numero: true, total: true, montantPaye: true, echeance: true, date: true,
+                  client: { select: { nom: true } } },
+      }),
+      prisma.depense.findMany({
+        where:  { statut: 'EN_ATTENTE' },
+        select: { montant: true, date: true, categorie: true, fournisseur: true },
+      }),
+      prisma.achat.findMany({
+        where:  { statut: { in: ['COMMANDE', 'PARTIELLEMENT_RECU', 'RECU'] } },
+        select: { numero: true, total: true, date: true, livraison: true, fournisseur: true },
+      }),
+    ]);
+
+    const flux = [];
+    const push = (dateSrc, sens, montant, libelle, reference) => {
+      const m = Number(montant);
+      if (!(m > 0)) return;
+      let d = dateSrc ? new Date(dateSrc) : new Date(now);
+      if (isNaN(+d)) d = new Date(now);
+      d.setHours(0, 0, 0, 0);
+      const echu = d < now;
+      flux.push({
+        date:      (echu ? now : d).toISOString().slice(0, 10),
+        echu,
+        sens,                                   // 'in' | 'out'
+        montant:   +m.toFixed(2),
+        libelle,
+        reference: reference ?? null,
+      });
+    };
+
+    for (const f of factures) {
+      const reste = Number(f.total) - Number(f.montantPaye);
+      push(f.echeance ?? f.date, 'in', reste, `Facture ${f.numero} — ${f.client?.nom ?? ''}`.trim(), f.numero);
+    }
+    for (const d of depenses) {
+      push(d.date, 'out', d.montant, `Dépense ${d.categorie}${d.fournisseur ? ` — ${d.fournisseur}` : ''}`);
+    }
+    for (const a of achats) {
+      push(a.livraison ?? a.date, 'out', a.total, `Achat ${a.numero} — ${a.fournisseur}`, a.numero);
+    }
+
+    // Série hebdomadaire (lundi) de maintenant à l'horizon.
+    const lundi = (dt) => {
+      const x = new Date(dt); x.setHours(0, 0, 0, 0);
+      x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+      return x;
+    };
+    const semaines = [];
+    for (let s = lundi(now); s <= horizon; s.setDate(s.getDate() + 7)) {
+      semaines.push({ semaine: new Date(s).toISOString().slice(0, 10), encaissements: 0, decaissements: 0 });
+    }
+    const idxSemaine = (isoDate) => {
+      const cible = lundi(new Date(isoDate)).getTime();
+      let i = semaines.findIndex((w) => new Date(w.semaine).getTime() === cible);
+      if (i < 0) i = new Date(isoDate) < now ? 0 : semaines.length - 1;
+      return i;
+    };
+
+    for (const x of flux) {
+      const i = idxSemaine(x.date);
+      if (x.sens === 'in') semaines[i].encaissements += x.montant;
+      else                 semaines[i].decaissements += x.montant;
+    }
+
+    let cumul = soldeActuel;
+    let pointBas = { date: now.toISOString().slice(0, 10), solde: soldeActuel };
+    const serie = semaines.map((w) => {
+      cumul += w.encaissements - w.decaissements;
+      const solde = +cumul.toFixed(2);
+      if (solde < pointBas.solde) pointBas = { date: w.semaine, solde };
+      return {
+        semaine:        w.semaine,
+        encaissements:  +w.encaissements.toFixed(2),
+        decaissements:  +w.decaissements.toFixed(2),
+        soldeProjete:   solde,
+      };
+    });
+
+    const horizonAt = (n) => {
+      const lim = new Date(now); lim.setDate(lim.getDate() + n);
+      const inRange = flux.filter((x) => new Date(x.date) <= lim);
+      const enc = inRange.filter((x) => x.sens === 'in').reduce((s, x) => s + x.montant, 0);
+      const dec = inRange.filter((x) => x.sens === 'out').reduce((s, x) => s + x.montant, 0);
+      return { jours: n, encaissements: +enc.toFixed(2), decaissements: +dec.toFixed(2), soldeProjete: +(soldeActuel + enc - dec).toFixed(2) };
+    };
+
+    return {
+      genereLe:    new Date().toISOString(),
+      jours:       j,
+      soldeActuel: +soldeActuel.toFixed(2),
+      horizons:    [horizonAt(30), horizonAt(60), horizonAt(90)].filter((h) => h.jours <= j || h.jours === 30),
+      pointBas,
+      alerte:      pointBas.solde < 0,
+      serie,
+      flux:        flux.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 200),
+    };
+  },
+
+  /**
    * Dernières transactions (paiements entrants + dépenses sortantes fusionnés).
    * @param {number}  limit  - nombre max de transactions
    * @param {string}  type   - 'recette' | 'depense' | undefined (tous)
