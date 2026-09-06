@@ -6,11 +6,18 @@ import { nextNumero } from '../utils/reference.js';
 
 export const devisService = {
 
-  async findAll({ statut, clientId, page = 1, limit = 20 }) {
+  async findAll({ statut, clientId, search, page = 1, limit = 20 }) {
     const skip  = (page - 1) * limit;
     const where = {
       ...(statut   && { statut }),
       ...(clientId && { clientId }),
+      ...(search && {
+        OR: [
+          { numero: { contains: search, mode: 'insensitive' } },
+          { objet:  { contains: search, mode: 'insensitive' } },
+          { client: { nom: { contains: search, mode: 'insensitive' } } },
+        ],
+      }),
     };
     const [data, total] = await Promise.all([
       prisma.devis.findMany({

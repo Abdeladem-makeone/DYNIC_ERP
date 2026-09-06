@@ -21,6 +21,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { EmptyState, EmptyRow } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { apiGet, apiPost, apiPut, apiDelete, apiFetch } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { toast } from "@/components/ui/sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -173,6 +174,7 @@ function LignesDetail({ lignes }: { lignes: Ligne[] }) {
 export default function DevisPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<View>(() => searchParams.get("new") === "1" ? "form" : "list");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -689,7 +691,7 @@ export default function DevisPage() {
                         {d.statut === "ACCEPTE" && !d.commandeId && (
                           <button onClick={() => convertMut.mutate(d.id)} title="Convertir en commande" className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors"><ShoppingCart size={14} /></button>
                         )}
-                        <button onClick={() => { if (confirm("Supprimer ce devis ?")) deleteMut.mutate(d.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 size={14} /></button>
+                        <button onClick={async () => { if (await confirm({ title: "Supprimer ce devis ?", confirmText: "Supprimer", destructive: true })) deleteMut.mutate(d.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 size={14} /></button>
                       </div>
                     </td>
                   </tr>

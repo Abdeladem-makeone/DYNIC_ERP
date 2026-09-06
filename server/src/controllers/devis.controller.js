@@ -5,9 +5,9 @@ export const devisController = {
 
   async index(req, res, next) {
     try {
-      const { statut, clientId, page, limit } = req.query;
+      const { statut, clientId, search, page, limit } = req.query;
       res.json(await devisService.findAll({
-        statut, clientId,
+        statut, clientId, search,
         page:  parseInt(page)  || 1,
         limit: parseInt(limit) || 20,
       }));

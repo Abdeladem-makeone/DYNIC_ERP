@@ -23,6 +23,7 @@ import { FichiersJointes } from "@/components/FichiersJointes";
 import { EmptyState, EmptyRow } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { toast } from "@/components/ui/sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -170,6 +171,7 @@ function LignesDetail({ lignes }: { lignes: Ligne[] }) {
 export default function CommandesPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<View>(() => searchParams.get("new") === "1" ? "form" : "list");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -543,7 +545,7 @@ export default function CommandesPage() {
           )}
           {(c.statut === "ANNULEE" || (!c.factures?.length && c.statut !== "EN_COURS" && c.statut !== "LIVREE")) && (
             <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:bg-destructive/10"
-              onClick={() => { if (confirm(`Supprimer la commande ${c.numero} définitivement ?`)) deleteMut.mutate(c.id); }}
+              onClick={async () => { if (await confirm({ title: `Supprimer la commande ${c.numero} ?`, description: "Cette action est définitive.", confirmText: "Supprimer", destructive: true })) deleteMut.mutate(c.id); }}
               disabled={deleteMut.isPending}>
               <Trash2 size={13} /> Supprimer
             </Button>
@@ -663,7 +665,7 @@ export default function CommandesPage() {
                           <button onClick={() => { statutMut.mutate({ id: c.id, s: "ANNULEE" }); toast.error("Annulée"); }} title="Annuler" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive transition-colors"><XCircle size={14} /></button>
                         )}
                         {c.statut === "ANNULEE" && (
-                          <button onClick={() => { if (confirm(`Supprimer ${c.numero} ?`)) deleteMut.mutate(c.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 size={14} /></button>
+                          <button onClick={async () => { if (await confirm({ title: `Supprimer ${c.numero} ?`, confirmText: "Supprimer", destructive: true })) deleteMut.mutate(c.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 size={14} /></button>
                         )}
                       </div>
                     </td>

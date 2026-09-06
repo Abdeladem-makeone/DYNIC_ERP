@@ -25,6 +25,8 @@ import {
 import type { Chip } from "@/components/commercial";
 import { Ligne, newLigne, fmt } from "@/data/catalogue";
 import { FichiersJointes } from "@/components/FichiersJointes";
+import { Pagination } from "@/components/Pagination";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { toast } from "@/components/ui/sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -157,6 +159,7 @@ function PaiementsDialog({ factureId, open, onClose }: {
     toast.success("Paiement enregistré");
     queryClient.invalidateQueries({ queryKey: ["facture", factureId] });
     queryClient.invalidateQueries({ queryKey: ["factures"] });
+    queryClient.invalidateQueries({ queryKey: ["factures-stats"] });
     setNewPay({ date: todayS(), montant: 0, mode: "Virement bancaire", reference: "", notes: "" });
     setShowForm(false);
   };
@@ -386,13 +389,19 @@ export default function FacturationPage() {
   const location = useLocation();
   const fromCmd = location.state as { fromCommande?: string; client?: string; clientId?: string; objet?: string; lignes?: Ligne[]; montantTTC?: number } | null;
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
+
+  const invalidateFactures = () => {
+    queryClient.invalidateQueries({ queryKey: ["factures"] });
+    queryClient.invalidateQueries({ queryKey: ["factures-stats"] });
+  };
 
   const envoyerFacture = async (id: string, numero: string) => {
     const res = await apiFetch(`/api/factures/${id}/envoyer`, { method: "POST", body: "{}" });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) { toast.error(body.error ?? "Échec de l'envoi"); return; }
     toast.success(`Facture ${numero} envoyée par email`);
-    queryClient.invalidateQueries({ queryKey: ["factures"] });
+    invalidateFactures();
   };
 
   const emettreAvoir = async (id: string, numero: string) => {
@@ -405,12 +414,18 @@ export default function FacturationPage() {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) { toast.error(body.error ?? "Impossible d'émettre l'avoir"); return; }
     toast.success(`Avoir ${body.numero} émis — stock restitué, dû imputé`);
-    queryClient.invalidateQueries({ queryKey: ["factures"] });
+    invalidateFactures();
     queryClient.invalidateQueries({ queryKey: ["avoirs"] });
   };
 
   const deleteFac = async (id: string, numero: string) => {
-    if (!confirm(`Supprimer la facture ${numero} définitivement ?`)) return;
+    const ok = await confirm({
+      title: `Supprimer la facture ${numero} ?`,
+      description: "Cette action est définitive.",
+      confirmText: "Supprimer",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiFetch(`/api/factures/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
@@ -418,7 +433,7 @@ export default function FacturationPage() {
       return;
     }
     toast.success("Facture supprimée");
-    queryClient.invalidateQueries({ queryKey: ["factures"] });
+    invalidateFactures();
   };
 
   const [view, setView] = useState<"list" | "form">(() =>
@@ -426,7 +441,17 @@ export default function FacturationPage() {
   );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterStatut, setFilterStatut] = useState("tous");
+  const [page, setPage] = useState(1);
+
+  // Debounce de la recherche → requête serveur
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
+  // Toute nouvelle recherche / filtre repart page 1
+  useEffect(() => { setPage(1); }, [debouncedSearch, filterStatut]);
 
   useEffect(() => {
     const preClientId = searchParams.get("clientId");
@@ -459,9 +484,21 @@ export default function FacturationPage() {
   const [apercuTarget, setApercuTarget]       = useState<Facture | null>(null);
   const [paiementsTarget, setPaiementsTarget] = useState<string | null>(null);
 
-  const { data: result, isLoading, error, refetch } = useQuery<{ data: Facture[]; total: number }>({
-    queryKey: ["factures"],
-    queryFn: () => apiGet("/api/factures"),
+  const LIMIT = 20;
+  const { data: result, isLoading, error, refetch } = useQuery<{ data: Facture[]; total: number; pages: number }>({
+    queryKey: ["factures", page, debouncedSearch, filterStatut],
+    queryFn: () => {
+      const p = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
+      if (debouncedSearch) p.set("search", debouncedSearch);
+      if (filterStatut !== "tous") p.set("statut", filterStatut);
+      return apiGet(`/api/factures?${p}`);
+    },
+    placeholderData: (prev) => prev,
+  });
+
+  const { data: stats } = useQuery<{ totalFacture: number; totalRegle: number; totalEnAttente: number; countRetard: number }>({
+    queryKey: ["factures-stats"],
+    queryFn: () => apiGet("/api/factures/stats"),
   });
 
   const factures: Facture[] = result?.data ?? [];
@@ -542,22 +579,18 @@ export default function FacturationPage() {
 
     if (!res.ok) { toast.error("Erreur lors de la sauvegarde"); return; }
     toast.success(editingId ? "Facture mise à jour" : "Facture créée");
-    queryClient.invalidateQueries({ queryKey: ["factures"] });
+    invalidateFactures();
     goList();
   };
 
-  // KPIs
-  const totalFacture   = factures.reduce((s, f) => s + Number(f.total), 0);
-  const totalRegle     = factures.reduce((s, f) => s + Number(f.montantPaye), 0);
-  const totalEnAttente = factures.filter(f => f.statut !== "PAYEE" && f.statut !== "ANNULEE").reduce((s, f) => s + restant(f), 0);
-  const countRetard    = factures.filter(f => f.statut === "EN_RETARD").length;
+  // KPIs — agrégats serveur, indépendants de la pagination
+  const totalFacture   = stats?.totalFacture   ?? 0;
+  const totalRegle     = stats?.totalRegle     ?? 0;
+  const totalEnAttente = stats?.totalEnAttente ?? 0;
+  const countRetard    = stats?.countRetard    ?? 0;
 
-  const filtered = factures.filter(f => {
-    const q = search.toLowerCase();
-    if (q && !f.numero.toLowerCase().includes(q) && !f.client.nom.toLowerCase().includes(q) && !(f.objet ?? "").toLowerCase().includes(q)) return false;
-    if (filterStatut !== "tous" && f.statut !== filterStatut) return false;
-    return true;
-  });
+  // Le filtrage/recherche est fait côté serveur : on affiche la page telle quelle.
+  const filtered = factures;
 
   // ── Vue formulaire ────────────────────────────────────────────────────────────
   if (view === "form") {
@@ -740,7 +773,7 @@ export default function FacturationPage() {
         <div className="rounded-lg border bg-card shadow-card"><PageLoader rows={5} columns={6} /></div>
       ) : error ? (
         <ErrorState message={(error as Error).message} onRetry={refetch} />
-      ) : factures.length === 0 ? (
+      ) : factures.length === 0 && !debouncedSearch && filterStatut === "tous" && page === 1 ? (
         <EmptyState
           module="factures"
           title="Aucune facture"
@@ -766,6 +799,11 @@ export default function FacturationPage() {
                 </tr>
               </thead>
               <tbody>
+                {filtered.length === 0 && (
+                  <tr><td colSpan={7} className="text-center text-muted-foreground py-8">
+                    Aucune facture ne correspond à ces critères.
+                  </td></tr>
+                )}
                 {filtered.map(f => (
                   <tr key={f.id}>
                     <td className="font-mono font-semibold text-foreground">{f.numero}</td>
@@ -815,6 +853,12 @@ export default function FacturationPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={result?.page ?? page}
+            pages={result?.pages ?? 1}
+            total={result?.total}
+            onPage={setPage}
+          />
         </div>
       )}
 

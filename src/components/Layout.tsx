@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { LegalInfoBanner } from "./LegalInfoBanner";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiGet } from "@/lib/api";
@@ -402,9 +403,20 @@ function ThemeLoader() {
 
 // ─── Layout principal ─────────────────────────────────────────────────────────
 
+const ROUTES_MENTIONS_LEGALES = ["/vente/devis", "/vente/commandes", "/finance/facturation", "/achats"];
+
 export function Layout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const montrerBanniereLegale = ROUTES_MENTIONS_LEGALES.some((r) => pathname.startsWith(r));
+
   return (
     <div className="flex min-h-screen w-full bg-background">
+      <a
+        href="#contenu-principal"
+        className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:top-3 focus:left-3 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
+      >
+        Aller au contenu
+      </a>
       <ThemeLoader />
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0">
@@ -432,7 +444,10 @@ export function Layout({ children }: { children: ReactNode }) {
         </header>
 
         {/* ── Page content ── */}
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <main id="contenu-principal" className="flex-1 overflow-y-auto p-6">
+          {montrerBanniereLegale && <LegalInfoBanner />}
+          {children}
+        </main>
       </div>
     </div>
   );

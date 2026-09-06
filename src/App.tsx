@@ -10,6 +10,8 @@ import { Layout } from "@/components/Layout";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ConfirmProvider } from "@/components/ConfirmDialog";
+import { SessionExpiredDialog } from "@/components/SessionExpiredDialog";
 import { apiGet } from "@/lib/api";
 import SetupPage from "./pages/SetupPage";
 
@@ -124,6 +126,8 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+        <ConfirmProvider>
+        <SessionExpiredDialog />
         <Routes>
           {/* ── First Setup (pas de guard) ── */}
           <Route path="/setup" element={<SetupPage />} />
@@ -223,6 +227,7 @@ const App = () => (
           <Route path="*" element={<NotFound />} />
           </Route>{/* /SetupGuard */}
         </Routes>
+        </ConfirmProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

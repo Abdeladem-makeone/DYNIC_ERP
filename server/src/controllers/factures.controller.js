@@ -6,12 +6,18 @@ export const facturesController = {
 
   async index(req, res, next) {
     try {
-      const { statut, clientId, page, limit } = req.query;
+      const { statut, clientId, search, page, limit } = req.query;
       res.json(await facturesService.findAll({
-        statut, clientId,
+        statut, clientId, search,
         page:  parseInt(page)  || 1,
         limit: parseInt(limit) || 20,
       }));
+    } catch (e) { next(e); }
+  },
+
+  async stats(req, res, next) {
+    try {
+      res.json(await facturesService.stats());
     } catch (e) { next(e); }
   },
 

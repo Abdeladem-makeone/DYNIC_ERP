@@ -6,6 +6,21 @@ function getToken(): string | null {
   return sessionStorage.getItem("accessToken");
 }
 
+/** Erreur réseau (serveur injoignable) — distincte d'un 4xx/5xx applicatif. */
+export class NetworkError extends Error {
+  code = "NETWORK" as const;
+  constructor() {
+    super("Connexion au serveur perdue — vérifiez votre réseau puis réessayez.");
+    this.name = "NetworkError";
+  }
+}
+
+/** Signale une session expirée sans redirection brutale (UX-1). */
+function notifySessionExpired() {
+  sessionStorage.removeItem("accessToken");
+  window.dispatchEvent(new CustomEvent("dynic:session-expired"));
+}
+
 // ─── Refresh silencieux (évite les doublons de requête) ──────────────────────
 
 let _refreshing: Promise<string | null> | null = null;
@@ -15,8 +30,7 @@ async function refreshAccessToken(): Promise<string | null> {
   _refreshing = fetch("/api/auth/refresh", { method: "POST", credentials: "include" })
     .then(async (res) => {
       if (!res.ok) {
-        sessionStorage.removeItem("accessToken");
-        window.location.href = "/login";
+        notifySessionExpired();
         return null;
       }
       const { accessToken } = await res.json();
@@ -24,8 +38,7 @@ async function refreshAccessToken(): Promise<string | null> {
       return accessToken as string;
     })
     .catch(() => {
-      sessionStorage.removeItem("accessToken");
-      window.location.href = "/login";
+      notifySessionExpired();
       return null;
     })
     .finally(() => { _refreshing = null; });
@@ -41,21 +54,33 @@ export const apiFetch = async (path: string, init?: RequestInit): Promise<Respon
     ...(t ? { Authorization: `Bearer ${t}` } : {}),
   });
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    credentials: "include",
-    ...init,
-    headers: buildHeaders(token),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      credentials: "include",
+      ...init,
+      headers: buildHeaders(token),
+    });
+  } catch {
+    // fetch ne rejette que sur erreur réseau/CORS, jamais sur un statut HTTP.
+    window.dispatchEvent(new CustomEvent("dynic:network-error"));
+    throw new NetworkError();
+  }
 
   // Token expiré → refresh silencieux puis retry
   if (res.status === 401) {
     const newToken = await refreshAccessToken();
-    if (!newToken) return res; // redirect déjà déclenché
-    return fetch(`${API_BASE}${path}`, {
-      credentials: "include",
-      ...init,
-      headers: buildHeaders(newToken),
-    });
+    if (!newToken) return res; // modale de reconnexion déjà déclenchée
+    try {
+      return await fetch(`${API_BASE}${path}`, {
+        credentials: "include",
+        ...init,
+        headers: buildHeaders(newToken),
+      });
+    } catch {
+      window.dispatchEvent(new CustomEvent("dynic:network-error"));
+      throw new NetworkError();
+    }
   }
 
   return res;

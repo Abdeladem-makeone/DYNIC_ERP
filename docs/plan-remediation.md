@@ -299,5 +299,5 @@ Chacun est un mini-projet, à prioriser selon le besoin réel. À **cadrer** ava
 - [x] Phase 7 — Facturation partielle (LOG-9, M4) — test:all vert (96 API + 36 e2e)
 - [x] Phase 8 — Envoi & relances (M6, M13) — test:all vert (106 API + 36 e2e)
 - [x] Phase 9 — Audit trail & pièces jointes (M11, M12) — test:all vert (101 API + 36 e2e)
-- [ ] Phase 10 — UX & résilience (UX-1..6)
+- [~] Phase 10 — UX & résilience — UX-1 (reconnexion sans redirection + NetworkError), UX-3 (ConfirmDialog partout), UX-4 (bandeau mentions légales), a11y (skip-link, landmark) faits ; UX-2 : pagination serveur + `/factures/stats` sur **Facturation** (référence) + param `search` API devis/commandes/factures — reste à recâbler Devis/Commandes/Achats/Clients/Produits ; UX-6 (sweep i18n, éditeur mobile) différé. test:all vert (110 API + 36 e2e)
 - [ ] Phase 11 — Modules restants (M5, M8, M9, M10, M14)

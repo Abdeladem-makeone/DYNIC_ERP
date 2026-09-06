@@ -10,11 +10,18 @@ const estConfirmee = (s) => s !== 'BROUILLON' && s !== 'ANNULEE';
 
 export const facturesService = {
 
-  async findAll({ statut, clientId, page = 1, limit = 20 }) {
+  async findAll({ statut, clientId, search, page = 1, limit = 20 }) {
     const skip  = (page - 1) * limit;
     const where = {
       ...(statut   && { statut }),
       ...(clientId && { clientId }),
+      ...(search && {
+        OR: [
+          { numero: { contains: search, mode: 'insensitive' } },
+          { objet:  { contains: search, mode: 'insensitive' } },
+          { client: { nom: { contains: search, mode: 'insensitive' } } },
+        ],
+      }),
     };
 
     const [data, total] = await Promise.all([
@@ -30,6 +37,24 @@ export const facturesService = {
     ]);
 
     return { data, total, page, pages: Math.ceil(total / limit) };
+  },
+
+  /** Agrégats pour les cartes KPI (indépendants de la pagination). */
+  async stats() {
+    const [agg, retard, enAttente] = await Promise.all([
+      prisma.facture.aggregate({ _sum: { total: true, montantPaye: true } }),
+      prisma.facture.count({ where: { statut: 'EN_RETARD' } }),
+      prisma.facture.aggregate({
+        where: { statut: { notIn: ['PAYEE', 'ANNULEE'] } },
+        _sum:  { total: true, montantPaye: true },
+      }),
+    ]);
+    return {
+      totalFacture:   Number(agg._sum.total ?? 0),
+      totalRegle:     Number(agg._sum.montantPaye ?? 0),
+      totalEnAttente: Number(enAttente._sum.total ?? 0) - Number(enAttente._sum.montantPaye ?? 0),
+      countRetard:    retard,
+    };
   },
 
   async findOne(id) {

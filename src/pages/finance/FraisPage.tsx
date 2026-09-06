@@ -13,6 +13,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { EmptyState, EmptyRow } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { apiGet, apiPost, apiDelete } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { toast } from "@/components/ui/sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -90,6 +91,7 @@ function exportCSV(depenses: DepenseAPI[]) {
 
 export default function FraisPage() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [view, setView] = useState<"list" | "form">("list");
   const [search, setSearch] = useState("");
   const [filterCategorie, setFilterCategorie] = useState("tous");
@@ -367,7 +369,7 @@ export default function FraisPage() {
                             <Check size={14} />
                           </button>
                         )}
-                        <button onClick={() => { if (confirm("Supprimer ?")) deleteMut.mutate(d.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors">
+                        <button onClick={async () => { if (await confirm({ title: "Supprimer cette dépense ?", confirmText: "Supprimer", destructive: true })) deleteMut.mutate(d.id); }} title="Supprimer" className="p-1.5 rounded hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors">
                           <Trash2 size={14} />
                         </button>
                       </div>

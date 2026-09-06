@@ -129,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!res.ok) throw new Error(data.error || 'Identifiants invalides');
 
     sessionStorage.setItem('accessToken', data.accessToken);
+    try { localStorage.setItem('dynic:lastEmail', email); } catch { /* quota / private mode */ }
     setState({ user: data.user, accessToken: data.accessToken, loading: false });
   }, []);
 

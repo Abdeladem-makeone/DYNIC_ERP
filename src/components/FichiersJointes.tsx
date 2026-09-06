@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { Paperclip, Upload, Trash2, Download, FileText } from "lucide-react";
 
 interface FichierAPI {
@@ -45,6 +46,7 @@ export function FichiersJointes({
   titre?: string;
 }) {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -111,7 +113,7 @@ export function FichiersJointes({
                 className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
                 <Download size={13} />
               </a>
-              <button onClick={() => { if (confirm(`Supprimer « ${f.nom} » ?`)) deleteMut.mutate(f.id); }}
+              <button onClick={async () => { if (await confirm({ title: `Supprimer « ${f.nom} » ?`, confirmText: "Supprimer", destructive: true })) deleteMut.mutate(f.id); }}
                 title="Supprimer"
                 className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors">
                 <Trash2 size={13} />

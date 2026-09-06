@@ -11,8 +11,9 @@ const router = Router();
 
 router.use(verifyJWT);
 
-router.get('/',    checkRole('finance', 'read'),  facturesController.index);
-router.get('/:id', checkRole('finance', 'read'),  facturesController.show);
+router.get('/',      checkRole('finance', 'read'),  facturesController.index);
+router.get('/stats', checkRole('finance', 'read'),  facturesController.stats);
+router.get('/:id',   checkRole('finance', 'read'),  facturesController.show);
 router.post('/',   checkRole('finance', 'write'), validate(factureCreateSchema),  facturesController.create);
 router.put('/:id', checkRole('finance', 'write'), validate(factureUpdateSchema),  facturesController.update);
 
