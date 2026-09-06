@@ -52,6 +52,7 @@ const ALL_GROUPS: NavGroup[] = [
       { title: "Dépenses",     path: "/finance/frais",        icon: Wallet },
       { title: "Trésorerie",   path: "/finance/tresorerie",   icon: PiggyBank },
       { title: "Comptabilité", path: "/finance/comptabilite", icon: BookOpen, moduleKey: "comptabilite" },
+      { title: "États réglementaires", path: "/finance/etats", icon: ClipboardList },
     ],
   },
   {
