@@ -69,8 +69,9 @@ const ALL_GROUPS: NavGroup[] = [
     id: "achats", label: "ACHATS", icon: Truck,
     color: "text-orange-500", bgColor: "bg-orange-500/10",
     items: [
-      { title: "Commandes achats", path: "/achats",       icon: ShoppingCart },
-      { title: "Fournisseurs",     path: "/fournisseurs", icon: Truck },
+      { title: "Commandes achats",   path: "/achats",       icon: ShoppingCart },
+      { title: "Dettes fournisseurs", path: "/finance/dettes-fournisseurs", icon: Wallet },
+      { title: "Fournisseurs",       path: "/fournisseurs", icon: Truck },
     ],
   },
   {

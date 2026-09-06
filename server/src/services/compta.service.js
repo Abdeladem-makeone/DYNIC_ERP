@@ -198,3 +198,43 @@ export async function comptabiliserDepense(tx, depense) {
     ],
   });
 }
+
+/** Facture fournisseur enregistrée : 6111 (D) + 4456 TVA récup. (D) / 4411 (C). Journal AC. */
+export async function comptabiliserFactureFournisseur(tx, ff) {
+  const total      = d2(ff.total);
+  const sousTotal  = d2(ff.sousTotal);
+  const montantTva = d2(ff.montantTva);
+  if (total.lte(0)) return { cree: false };
+
+  return enregistrerPiece(tx, {
+    journal: 'AC',
+    date: ff.date,
+    sourceType: 'FACTURE_FRN',
+    sourceId: ff.id,
+    libelle: `Facture fournisseur ${ff.numero}${ff.refFournisseur ? ` (${ff.refFournisseur})` : ''} — ${ff.fournisseur}`,
+    lignes: [
+      { compte: '6111', debit: sousTotal, libelle: 'Achats de marchandises' },
+      ...(montantTva.gt(0) ? [{ compte: COMPTES.TVA_DEDUCTIBLE, debit: montantTva }] : []),
+      { compte: COMPTES.FOURNISSEURS, credit: total, lettrage: ff.numero },
+    ],
+  });
+}
+
+/** Règlement fournisseur : 4411 (D) / 51xx (C). Journal BQ ou CS. */
+export async function comptabiliserPaiementFournisseur(tx, { paiement, facture }) {
+  const montant = d2(paiement.montant);
+  if (montant.lte(0)) return { cree: false };
+
+  const enCaisse = paiement.mode === 'CASH';
+  return enregistrerPiece(tx, {
+    journal: enCaisse ? 'CS' : 'BQ',
+    date: paiement.date,
+    sourceType: 'PAIEMENT_FRN',
+    sourceId: paiement.id,
+    libelle: `Règlement fournisseur ${facture.numero}${paiement.reference ? ` — ${paiement.reference}` : ''}`,
+    lignes: [
+      { compte: COMPTES.FOURNISSEURS, debit: montant, lettrage: facture.numero },
+      { compte: enCaisse ? COMPTES.CAISSE : COMPTES.BANQUE, credit: montant },
+    ],
+  });
+}

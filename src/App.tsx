@@ -27,6 +27,7 @@ import ComptabilitePage from "./pages/finance/ComptabilitePage";
 import FacturationPage from "./pages/finance/FacturationPage";
 import AvoirsPage from "./pages/finance/AvoirsPage";
 import EtatsReglementairesPage from "./pages/finance/EtatsReglementairesPage";
+import DettesFournisseursPage from "./pages/finance/DettesFournisseursPage";
 import FraisPage from "./pages/finance/FraisPage";
 import DocumentsPage from "./pages/finance/DocumentsPage";
 import FabricationPage from "./pages/production/FabricationPage";
@@ -157,6 +158,7 @@ const App = () => (
           <Route path="/finance/tresorerie"   element={<Wrap><TresoreriePage /></Wrap>} />
           <Route path="/finance/comptabilite" element={<Wrap><ComptabilitePage /></Wrap>} />
           <Route path="/finance/etats"        element={<Wrap><EtatsReglementairesPage /></Wrap>} />
+          <Route path="/finance/dettes-fournisseurs" element={<Wrap><DettesFournisseursPage /></Wrap>} />
           <Route path="/finance/documents"    element={<Wrap><DocumentsPage /></Wrap>} />
 
           {/* ── Stock & Produits ── */}

@@ -31,6 +31,7 @@ import avoirsRoutes         from './routes/avoirs.routes.js';
 import fichiersRoutes       from './routes/fichiers.routes.js';
 import auditRoutes          from './routes/audit.routes.js';
 import rapportsRoutes       from './routes/rapports.routes.js';
+import facturesFournisseursRoutes from './routes/facturesFournisseurs.routes.js';
 import depensesRoutes      from './routes/depenses.routes.js';
 import tresorerieRoutes    from './routes/tresorerie.routes.js';
 import paiementsRoutes     from './routes/paiements.routes.js';
@@ -104,6 +105,7 @@ export const createApp = () => {
   app.use('/api/fichiers',     fichiersRoutes);
   app.use('/api/audit',        auditRoutes);
   app.use('/api/rapports',     rapportsRoutes);
+  app.use('/api/factures-fournisseurs', facturesFournisseursRoutes);
   app.use('/api/depenses',     depensesRoutes);
   app.use('/api/tresorerie',   tresorerieRoutes);
   app.use('/api/paiements',    paiementsRoutes);

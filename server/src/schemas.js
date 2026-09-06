@@ -138,6 +138,34 @@ export const fichierCreateSchema = z.object({
   data:       z.string().regex(/^data:[^;]+;base64,.+/, 'Attendu : data:<mime>;base64,<contenu>'),
 }).passthrough();
 
+// ─── Factures fournisseurs / dettes (M10) ────────────────────────────────────
+
+export const factureFournisseurCreateSchema = z.object({
+  fournisseur:   z.string().min(1, 'Fournisseur requis'),
+  fournisseurId: z.string().optional(),
+  achatId:       z.string().optional(),
+  refFournisseur: z.string().max(120).optional(),
+  date:          dateStr,
+  echeance:      dateStr,
+  notes:         z.string().optional(),
+  lignes:        z.array(ligneSchema).min(1, 'Au moins une ligne est requise'),
+}).passthrough();
+
+export const factureFournisseurUpdateSchema = z.object({
+  statut:        z.enum(['A_PAYER', 'ANNULEE']).optional(),
+  echeance:      dateStr,
+  refFournisseur: z.string().max(120).optional(),
+  notes:         z.string().optional(),
+}).passthrough();
+
+export const paiementFournisseurSchema = z.object({
+  montant:   z.union([z.number().positive('Montant doit être > 0'), z.string().regex(/^\d+(\.\d+)?$/, 'Montant invalide')]),
+  mode:      z.enum(['CASH', 'VIREMENT', 'CHEQUE', 'CARTE', 'MOBILE']).optional(),
+  date:      z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Date invalide').optional(),
+  reference: z.string().optional(),
+  notes:     z.string().optional(),
+}).passthrough();
+
 // ─── Paiements ───────────────────────────────────────────────────────────────
 
 export const paiementSchema = z.object({

@@ -96,7 +96,7 @@ export const tresorerieService = {
 
     const { solde: soldeActuel } = await this.solde();
 
-    const [factures, depenses, achats] = await Promise.all([
+    const [factures, depenses, achats, facturesFrn] = await Promise.all([
       prisma.facture.findMany({
         where:  { statut: { notIn: ['PAYEE', 'ANNULEE'] } },
         select: { numero: true, total: true, montantPaye: true, echeance: true, date: true,
@@ -108,7 +108,12 @@ export const tresorerieService = {
       }),
       prisma.achat.findMany({
         where:  { statut: { in: ['COMMANDE', 'PARTIELLEMENT_RECU', 'RECU'] } },
-        select: { numero: true, total: true, date: true, livraison: true, fournisseur: true },
+        select: { id: true, numero: true, total: true, date: true, livraison: true, fournisseur: true,
+                  facturesFournisseurs: { select: { id: true } } },
+      }),
+      prisma.factureFournisseur.findMany({
+        where:  { statut: { in: ['A_PAYER', 'PARTIELLEMENT_PAYEE', 'LITIGE'] } },
+        select: { numero: true, total: true, montantPaye: true, echeance: true, date: true, fournisseur: true },
       }),
     ]);
 
@@ -137,7 +142,14 @@ export const tresorerieService = {
     for (const d of depenses) {
       push(d.date, 'out', d.montant, `Dépense ${d.categorie}${d.fournisseur ? ` — ${d.fournisseur}` : ''}`);
     }
+    // Dette fournisseur : la facture fournisseur fait foi ; le BC n'est retenu
+    // que s'il n'a encore donné lieu à aucune facture fournisseur.
+    for (const ff of facturesFrn) {
+      const reste = Number(ff.total) - Number(ff.montantPaye);
+      push(ff.echeance ?? ff.date, 'out', reste, `Facture frn ${ff.numero} — ${ff.fournisseur}`, ff.numero);
+    }
     for (const a of achats) {
+      if (a.facturesFournisseurs.length) continue;
       push(a.livraison ?? a.date, 'out', a.total, `Achat ${a.numero} — ${a.fournisseur}`, a.numero);
     }
 

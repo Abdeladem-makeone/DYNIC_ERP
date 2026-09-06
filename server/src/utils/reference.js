@@ -10,6 +10,7 @@ const DOC_PREFIX = {
   FACTURE:  'FAC',
   AVOIR:    'AVR',
   ACHAT:    'BC',
+  FACTURE_FOURNISSEUR: 'FF',
 };
 
 /**
