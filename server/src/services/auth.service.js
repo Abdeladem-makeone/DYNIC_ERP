@@ -1,7 +1,9 @@
 import { prisma }          from '../db.js';
 import { hashPassword, comparePassword } from '../utils/hash.js';
-import { isStrongPassword } from '../utils/password.js';
+import { isStrongPassword, PASSWORD_RULE } from '../utils/password.js';
 import { signAccess, signRefresh, verifyRefresh } from '../utils/jwt.js';
+import { envoyerEmail } from './email.service.js';
+import { companyService } from './company.service.js';
 import crypto from 'crypto';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -29,6 +31,7 @@ export const authService = {
   },
 
   async register({ email, password, nom, prenom, roleId }) {
+    email = String(email || '').trim().toLowerCase();
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) throw Object.assign(new Error('Email déjà utilisé'), { status: 409 });
 
@@ -51,6 +54,7 @@ export const authService = {
   },
 
   async login({ email, password, ip, userAgent }) {
+    email = String(email || '').trim().toLowerCase();
     const user = await prisma.user.findUnique({
       where: { email },
       include: { role: { select: { id: true, nom: true, permissions: true } } },
@@ -190,5 +194,67 @@ export const authService = {
     });
 
     return userPublic(updated);
+  },
+
+  // ── Mot de passe oublié (lien par email, 1 h, usage unique) ───────────────
+
+  /**
+   * Génère un jeton de réinitialisation et envoie le lien par email.
+   * Réponse volontairement identique que le compte existe ou non (anti-énumération).
+   */
+  async requestPasswordReset({ email, origin }) {
+    const user = await prisma.user.findUnique({ where: { email: String(email || '').toLowerCase() } });
+    if (!user || !user.isActive) return { ok: true };
+
+    // Un seul jeton actif à la fois.
+    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } });
+
+    const token = crypto.randomBytes(32).toString('hex');
+    await prisma.passwordResetToken.create({
+      data: {
+        userId:    user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + 60 * 60_000), // 1 h
+      },
+    });
+
+    const base = (origin || process.env.APP_URL || 'http://localhost:3001').replace(/\/$/, '');
+    const lien = `${base}/reset-password?token=${token}`;
+    const company = await companyService.get().catch(() => ({}));
+
+    try {
+      await envoyerEmail({
+        destinataire: user.email,
+        sujet: `Réinitialisation de votre mot de passe — ${company.nom || 'DYNIC ERP'}`,
+        corps:
+          `Bonjour,\n\n` +
+          `Une réinitialisation de mot de passe a été demandée pour votre compte.\n` +
+          `Ouvrez ce lien (valable 1 heure) pour choisir un nouveau mot de passe :\n\n${lien}\n\n` +
+          `Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.\n\n${company.nom || 'DYNIC ERP'}`,
+      });
+    } catch {
+      // SMTP non configuré ou erreur d'envoi : on ne divulgue rien au client.
+      // Le lien reste consultable dans les logs serveur pour un dépannage manuel.
+      console.warn(`[reset-password] email non envoyé à ${user.email}. Lien : ${lien}`);
+    }
+    // En test uniquement : on renvoie le jeton pour permettre l'assertion e2e.
+    return process.env.NODE_ENV === 'test' ? { ok: true, _token: token } : { ok: true };
+  },
+
+  async resetPassword({ token, password }) {
+    if (!token) throw Object.assign(new Error('Jeton manquant'), { status: 400 });
+    if (!isStrongPassword(password))
+      throw Object.assign(new Error(`Mot de passe trop faible : ${PASSWORD_RULE}`), { status: 422 });
+
+    const row = await prisma.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) } });
+    if (!row || row.usedAt || row.expiresAt < new Date())
+      throw Object.assign(new Error('Lien invalide ou expiré. Refaites une demande.'), { status: 400 });
+
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: row.userId }, data: { password: await hashPassword(password) } }),
+      prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
+      prisma.session.deleteMany({ where: { userId: row.userId } }),
+    ]);
+    return { ok: true };
   },
 };

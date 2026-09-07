@@ -80,4 +80,24 @@ export const authController = {
       res.json({ user });
     } catch (e) { next(e); }
   },
+
+  async forgotPassword(req, res, next) {
+    try {
+      const origin = req.headers.origin || (req.headers.referer ? new URL(req.headers.referer).origin : undefined);
+      const r = await authService.requestPasswordReset({ email: req.body?.email, origin });
+      // Toujours 200 : ne pas révéler si l'email existe.
+      res.json({
+        ok: true,
+        message: 'Si un compte correspond à cet email, un lien de réinitialisation vient d\'être envoyé.',
+        ...(r?._token ? { _token: r._token } : {}),
+      });
+    } catch (e) { next(e); }
+  },
+
+  async resetPassword(req, res, next) {
+    try {
+      await authService.resetPassword({ token: req.body?.token, password: req.body?.password });
+      res.json({ ok: true, message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.' });
+    } catch (e) { next(e); }
+  },
 };

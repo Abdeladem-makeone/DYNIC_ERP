@@ -18,6 +18,7 @@ import SetupPage from "./pages/SetupPage";
 // Pages existantes
 import LoginPage    from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import Dashboard from "./pages/Dashboard";
 import CRMPage from "./pages/vente/CRMPage";
 import PipelinePage from "./pages/vente/PipelinePage";
@@ -142,6 +143,7 @@ const App = () => (
           {/* ── Auth ── */}
           <Route path="/login"    element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* ── Dashboard ── */}
           <Route path="/" element={<Wrap><Dashboard /></Wrap>} />

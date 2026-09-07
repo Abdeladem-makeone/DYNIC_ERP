@@ -15,6 +15,8 @@ const updateSchema = z.object({
   roleId:   z.string().optional(),
   nom:      z.string().min(1).max(100).optional(),
   prenom:   z.string().max(100).optional(),
+  // Réinitialisation du mot de passe d'un membre par l'admin.
+  password: z.string().refine(isStrongPassword, `Mot de passe trop faible : ${PASSWORD_RULE}`).optional(),
 }).partial();
 
 export const usersController = {

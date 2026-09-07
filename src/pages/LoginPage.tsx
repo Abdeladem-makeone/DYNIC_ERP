@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, MailCheck, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { apiPost } from '@/lib/api';
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
@@ -32,6 +33,24 @@ export default function LoginPage() {
   const [serverErr, setServerErr] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Mot de passe oublié
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotBusy, setForgotBusy]   = useState(false);
+  const [forgotSent, setForgotSent]   = useState(false);
+
+  const submitForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/\S+@\S+\.\S+/.test(forgotEmail)) { setServerErr('Email invalide'); return; }
+    setForgotBusy(true); setServerErr('');
+    try {
+      await apiPost('/api/auth/forgot-password', { email: forgotEmail });
+      setForgotSent(true);
+    } catch (err: unknown) {
+      setServerErr(err instanceof Error ? err.message : 'Erreur');
+    } finally { setForgotBusy(false); }
+  };
 
   const onChange = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setFields(p => ({ ...p, [k]: e.target.value }));
@@ -87,7 +106,51 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* ── Formulaire ── */}
+          {/* ── Mot de passe oublié ── */}
+          {mode === 'forgot' ? (
+            forgotSent ? (
+              <div className="space-y-4 text-center">
+                <MailCheck size={32} className="mx-auto text-[#0EA5A4]" />
+                <p className="text-sm text-[#334155]">
+                  Si un compte correspond à <strong>{forgotEmail}</strong>, un lien de réinitialisation
+                  (valable 1 heure) vient d'être envoyé par email.
+                </p>
+                <button
+                  onClick={() => { setMode('login'); setForgotSent(false); setServerErr(''); }}
+                  className="text-sm text-[#0EA5A4] hover:underline inline-flex items-center gap-1"
+                >
+                  <ArrowLeft size={13} /> Retour à la connexion
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={submitForgot} noValidate className="space-y-4">
+                <p className="text-sm text-[#64748B]">
+                  Saisissez votre adresse email : vous recevrez un lien pour choisir un nouveau mot de passe.
+                </p>
+                <input
+                  type="email" autoComplete="email" autoFocus value={forgotEmail}
+                  onChange={e => { setForgotEmail(e.target.value); setServerErr(''); }}
+                  placeholder="admin@dynic.ma"
+                  className="w-full h-11 px-4 rounded-lg border border-[#CBD5E1] text-sm text-[#0F172A]
+                    placeholder:text-[#94A3B8] outline-none focus:ring-2 focus:border-[#0EA5A4] focus:ring-[#0EA5A4]/20"
+                />
+                <button
+                  type="submit" disabled={forgotBusy}
+                  className="w-full h-11 rounded-lg font-semibold text-sm text-white bg-[#0EA5A4]
+                    hover:bg-[#0B8F8E] transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {forgotBusy ? <><Loader2 size={16} className="animate-spin" /> Envoi…</> : 'Envoyer le lien'}
+                </button>
+                <button
+                  type="button" onClick={() => { setMode('login'); setServerErr(''); }}
+                  className="w-full text-sm text-[#64748B] hover:text-[#334155] inline-flex items-center justify-center gap-1"
+                >
+                  <ArrowLeft size={13} /> Retour à la connexion
+                </button>
+              </form>
+            )
+          ) : (
+          /* ── Formulaire connexion ── */
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
 
             {/* Email */}
@@ -125,6 +188,7 @@ export default function LoginPage() {
                 </label>
                 <button
                   type="button"
+                  onClick={() => { setMode('forgot'); setForgotEmail(fields.email); setServerErr(''); }}
                   className="text-xs text-[#0EA5A4] hover:text-[#0B8F8E] hover:underline transition-colors"
                   tabIndex={-1}
                 >
@@ -178,6 +242,7 @@ export default function LoginPage() {
                 : 'Se connecter'}
             </button>
           </form>
+          )}
 
           {/* ── Footer ── */}
           <p className="text-center text-[11px] text-[#CBD5E1] mt-4">

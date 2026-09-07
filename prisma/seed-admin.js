@@ -1,5 +1,9 @@
-// Script : crée le rôle Admin + le compte admin initial
-// Usage  : node prisma/seed-admin.js
+// Script : (re)crée le rôle Admin + le compte admin, en RÉINITIALISANT son mot de passe.
+// Filet de sécurité si l'unique admin a perdu son mot de passe.
+//
+// Usage :
+//   node prisma/seed-admin.js
+//   ADMIN_EMAIL=chef@dynic.ma ADMIN_PASSWORD='MonMotDePasse2026' node prisma/seed-admin.js
 
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
@@ -7,10 +11,12 @@ import 'dotenv/config';
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('🌱 Seed admin...');
+const EMAIL = process.env.ADMIN_EMAIL || 'admin@dynic.ma';
+const PASSWORD = process.env.ADMIN_PASSWORD || 'Admin@2026';
 
-  // 1. Rôle Admin avec toutes les permissions
+async function main() {
+  console.log('🌱 Seed / réinitialisation admin...');
+
   const role = await prisma.role.upsert({
     where:  { nom: 'Admin' },
     update: {},
@@ -18,37 +24,32 @@ async function main() {
       nom:         'Admin',
       description: 'Administrateur système — accès complet',
       permissions: {
-        crm:       'full',
-        finance:   'full',
-        stock:     'full',
-        services:  'full',
-        projets:   'full',
-        equipe:    'full',
-        analyse:   'full',
-        parametres:'full',
+        crm: 'full', finance: 'full', stock: 'full', achats: 'full',
+        production: 'full', services: 'full', projets: 'full',
+        equipe: 'full', analyse: 'full', parametres: 'full',
       },
     },
   });
-  console.log(`✅ Rôle "${role.nom}" — id: ${role.id}`);
+  console.log(`✅ Rôle "${role.nom}"`);
 
-  // 2. Compte admin
-  const hash = await bcrypt.hash('Admin@2026', 12);
+  const hash = await bcrypt.hash(PASSWORD, 12);
   const user = await prisma.user.upsert({
-    where:  { email: 'admin@dynic.ma' },
-    update: {},
+    where:  { email: EMAIL },
+    // Compte déjà présent → on remet le mot de passe et on réactive.
+    update: { password: hash, isActive: true, roleId: role.id },
     create: {
-      email:    'admin@dynic.ma',
-      password: hash,
-      nom:      'DYNIC',
-      prenom:   'Admin',
-      roleId:   role.id,
-      isActive: true,
+      email: EMAIL, password: hash, nom: 'DYNIC', prenom: 'Admin',
+      roleId: role.id, isActive: true,
     },
   });
-  console.log(`✅ Utilisateur "${user.email}" créé`);
+
+  // Toute session existante devient invalide.
+  await prisma.session.deleteMany({ where: { userId: user.id } });
+
+  console.log(`✅ Compte "${user.email}" — mot de passe réinitialisé`);
   console.log('\n📋 Identifiants :');
-  console.log('   Email    : admin@dynic.ma');
-  console.log('   Password : Admin@2026');
+  console.log(`   Email    : ${EMAIL}`);
+  console.log(`   Password : ${PASSWORD}`);
 }
 
 main()

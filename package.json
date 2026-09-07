@@ -27,7 +27,8 @@
     "seed:metier": "node prisma/seed-metier.js"
   },
   "prisma": {
-    "seed": "node prisma/seed.js"
+    "seed": "node prisma/seed.js",
+    "reset-admin": "node prisma/seed-admin.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

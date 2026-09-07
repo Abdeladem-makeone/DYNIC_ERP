@@ -4,8 +4,9 @@ import { useNavigate } from "react-router-dom";
 import {
   Building2, Percent, Users, Plug, FileText, Shield,
   Upload, Plus, Trash2, CheckCircle, Mail, MessageSquare, Code,
-  Loader2, Download, RotateCcw, AlertTriangle, DatabaseBackup,
+  Loader2, Download, RotateCcw, AlertTriangle, DatabaseBackup, KeyRound,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input }     from "@/components/ui/input";
 import { Label }     from "@/components/ui/label";
 import { Button }    from "@/components/ui/button";
@@ -268,6 +269,18 @@ function SectionUtilisateurs() {
 
   const [adding, setAdding] = useState(false);
   const [form, setForm]     = useState({ nom: "", email: "", roleId: "", password: "" });
+  const [pwdTarget, setPwdTarget] = useState<UserRow | null>(null);
+  const [newPwd, setNewPwd] = useState("");
+
+  const resetPwdMut = useMutation({
+    mutationFn: ({ id, password }: { id: string; password: string }) =>
+      apiPut(`/api/users/${id}`, { password }),
+    onSuccess: () => {
+      toast.success("Mot de passe réinitialisé — l'utilisateur devra se reconnecter.");
+      setPwdTarget(null); setNewPwd("");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const addMut = useMutation({
     mutationFn: (data: typeof form) => apiPost<UserRow>("/api/users", data),
@@ -321,6 +334,13 @@ function SectionUtilisateurs() {
               disabled={toggleMut.isPending}
             />
             <button
+              onClick={() => { setPwdTarget(u); setNewPwd(""); }}
+              title="Réinitialiser le mot de passe"
+              className="p-1 text-muted-foreground hover:text-primary transition-colors"
+            >
+              <KeyRound size={14} />
+            </button>
+            <button
               onClick={() => deleteMut.mutate(u.id)}
               disabled={deleteMut.isPending}
               className="p-1 text-muted-foreground hover:text-red-500 transition-colors disabled:opacity-40"
@@ -348,7 +368,7 @@ function SectionUtilisateurs() {
             </div>
             <div className="space-y-1">
               <Label>Mot de passe temporaire *</Label>
-              <Input type="password" placeholder="8 caractères min." value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required minLength={8} />
+              <Input type="password" placeholder="12 car. min., une lettre + un chiffre" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required minLength={12} />
             </div>
             <div className="space-y-1">
               <Label>Rôle *</Label>
@@ -373,6 +393,33 @@ function SectionUtilisateurs() {
           <Plus size={14} /> Ajouter un utilisateur
         </Button>
       )}
+
+      <Dialog open={!!pwdTarget} onOpenChange={o => { if (!o) { setPwdTarget(null); setNewPwd(""); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><KeyRound size={16} /> Réinitialiser le mot de passe</DialogTitle>
+          </DialogHeader>
+          {pwdTarget && (
+            <form
+              onSubmit={e => { e.preventDefault(); resetPwdMut.mutate({ id: pwdTarget.id, password: newPwd }); }}
+              className="space-y-3"
+            >
+              <p className="text-sm text-muted-foreground">
+                Nouveau mot de passe pour <strong>{pwdTarget.email}</strong>. Ses sessions actives seront fermées.
+              </p>
+              <Input type="password" autoFocus value={newPwd} onChange={e => setNewPwd(e.target.value)}
+                placeholder="12 caractères min., une lettre + un chiffre" minLength={12} required />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => { setPwdTarget(null); setNewPwd(""); }}>Annuler</Button>
+                <Button type="submit" size="sm" disabled={resetPwdMut.isPending} className="gap-1.5">
+                  {resetPwdMut.isPending ? <Loader2 size={13} className="animate-spin" /> : null}
+                  Réinitialiser
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -706,7 +753,8 @@ function SectionSauvegarde() {
           <div>
             <p className="text-sm font-semibold">Exporter une sauvegarde</p>
             <p className="text-xs text-muted-foreground">
-              Fichier <code className="text-xs font-mono">backup-YYYY-MM-DD-HHMM.json</code> — toutes les données incluses.
+              Fichier <code className="text-xs font-mono">backup-YYYY-MM-DD-HHMM.json</code> — données métier uniquement.
+              Les comptes, mots de passe et secrets d'intégration ne sont jamais inclus.
             </p>
           </div>
         </div>
@@ -733,7 +781,8 @@ function SectionSauvegarde() {
           <div>
             <p className="text-sm font-semibold">Importer une sauvegarde</p>
             <p className="text-xs text-muted-foreground">
-              Restaure toutes les données depuis un fichier backup. Les données actuelles seront <strong>écrasées</strong>.
+              Restaure les données métier depuis un fichier backup. Les données actuelles seront <strong>écrasées</strong>.
+              Les comptes utilisateurs et mots de passe <strong>ne sont pas touchés</strong>.
             </p>
           </div>
         </div>
@@ -753,7 +802,7 @@ function SectionSauvegarde() {
               <div>
                 <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">Confirmation requise</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  <strong>{confirmImport.name}</strong> va écraser <strong>toutes les données actuelles</strong>. Action irréversible.
+                  <strong>{confirmImport.name}</strong> va écraser <strong>les données métier actuelles</strong> (les comptes et mots de passe sont préservés). Action irréversible.
                 </p>
               </div>
             </div>

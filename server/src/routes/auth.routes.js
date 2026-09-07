@@ -28,6 +28,16 @@ router.post('/register', (_req, res) =>
 // POST /api/auth/login
 router.post('/login', loginLimiter, authController.login);
 
+// Mot de passe oublié — lien par email (1 h, usage unique). Rate-limité par (IP + email).
+const forgotLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 5,
+  message: 'Trop de demandes de réinitialisation. Réessayez dans quelques minutes.',
+  keyGenerator: (req) => `${req.ip}:${String(req.body?.email || '').toLowerCase()}`,
+});
+router.post('/forgot-password', forgotLimiter, authController.forgotPassword);
+router.post('/reset-password',  authController.resetPassword);
+
 // POST /api/auth/refresh
 router.post('/refresh', refreshLimiter, authController.refresh);
 

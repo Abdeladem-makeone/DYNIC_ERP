@@ -15,10 +15,25 @@ router.use(checkRole('parametres', 'full'));
 
 const BACKUP_VERSION = '1.0';
 
+// ─── Séparation stricte comptes / données ───────────────────────────────────
+// Un backup ne contient QUE des données métier. Les comptes utilisateurs, les
+// rôles, les sessions et les jetons de réinitialisation ne sont jamais
+// exportés, jamais restaurés et jamais vidés par un import. La gestion des
+// comptes et des mots de passe suit sa propre procédure :
+//   • Paramètres → Utilisateurs (création / rôle / réinitialisation mot de passe)
+//   • Écran de connexion → « Mot de passe oublié ? »
+//   • CLI : `npm run reset-admin`
+const AUTH_TABLES = ['users', 'roles', 'sessions', 'password_reset_tokens'];
+
+// Champs secrets de Company jamais sérialisés dans un fichier de backup.
+// À l'import, on réinjecte les valeurs vivantes (celles de l'installation en cours).
+const COMPANY_SECRET_FIELDS = ['smtpPass', 'whatsappToken'];
+
 // Ordre d'export (respecte les dépendances FK). Exclut volontairement les
-// données runtime/logs : session, notification, activityLog, auditLog, kpi*.
+// données runtime/logs (session, notification, activityLog, auditLog, kpi*)
+// ET les tables d'authentification (voir AUTH_TABLES ci-dessus).
 const EXPORT_ORDER = [
-  'role', 'user', 'company',
+  'company',
   'planComptable', 'documentCounter',
   'client', 'fournisseur', 'produit',
   'matierePremiere', 'matiereVariante',
@@ -46,19 +61,18 @@ const EXPORT_ORDER = [
 // toutes les tables du schéma `public` : plus besoin de maintenir à la main un
 // ordre de suppression (l'ajout d'un modèle ne peut plus casser le reset).
 
-// Ordre d'insertion — parents avant enfants (tri topologique complet)
+// Ordre d'insertion — parents avant enfants (tri topologique complet).
+// `role` et `user` en sont volontairement absents : les comptes ne sont jamais
+// restaurés par un import (voir AUTH_TABLES).
 const INSERT_ORDER = [
   // Racines sans dépendances
-  'role',
   'company',
   'planComptable',
   'documentCounter',
   'client',
   'fournisseur',
   'produit',
-  // User dépend de role
-  'user',
-  // Employe dépend de role (DOIT être avant depense, supportTicket, intervention, projet…)
+  // Employe dépend de role (résolu contre les rôles vivants à l'import)
   'employe',
   'contrat',        // → employe
   'demandeConge',   // → employe
@@ -122,13 +136,40 @@ const INSERT_ORDER = [
  * du backup (enregistrement supprimé avant l'export).
  * Retourne aussi un rapport des lignes supprimées.
  */
-function cleanBackupData(data) {
+function cleanBackupData(data, live = {}) {
   const d = {};
   for (const k of Object.keys(data)) d[k] = [...(data[k] ?? [])];
 
+  // Les comptes ne sont jamais restaurés : on ignore ces tables même si un
+  // ancien fichier de backup les contient encore.
+  delete d.user;
+  delete d.role;
+  delete d.session;
+  delete d.passwordResetToken;
+
+  // ── Résolution des FK vers les comptes vivants (non restaurés) ────────────
+  const liveUserIds = live.userIds ?? new Set();
+  const liveRoleIds = live.roleIds ?? new Set();
+  const fallbackRoleId = live.fallbackRoleId ?? null;
+
+  // mouvementStock.createdById / inventaire.userId : FK optionnelle → on annule
+  // la référence si l'utilisateur n'existe pas dans l'installation en cours.
+  for (const r of d.mouvementStock ?? []) {
+    if (r.createdById != null && !liveUserIds.has(r.createdById)) r.createdById = null;
+  }
+  for (const r of d.inventaire ?? []) {
+    if (r.userId != null && !liveUserIds.has(r.userId)) r.userId = null;
+  }
+  // employe.roleId : FK obligatoire → on remappe vers un rôle vivant.
+  for (const r of d.employe ?? []) {
+    if (!liveRoleIds.has(r.roleId)) r.roleId = fallbackRoleId;
+  }
+  // Un employé sans rôle valide ne peut pas être inséré (roleId obligatoire).
+  if (!fallbackRoleId) d.employe = (d.employe ?? []).filter((r) => liveRoleIds.has(r.roleId));
+
   const ids = {};
   const allModels = [
-    'role','user','company','planComptable','client','fournisseur','produit','employe',
+    'company','planComptable','client','fournisseur','produit','employe',
     'stock','mouvementStock','devis','ligneDevis','commande','ligneCommande',
     'facture','ligneFacture','paiement','depense','achat','ligneAchat',
     'ordreFabrication','ecritureComptable','supportTicket','intervention',
@@ -212,6 +253,11 @@ router.get('/export', async (_req, res, next) => {
       payload.data[model] = await dumpModel(model);
     }
 
+    // Ne jamais sérialiser les secrets d'intégration (SMTP / WhatsApp).
+    for (const row of payload.data.company ?? []) {
+      for (const f of COMPANY_SECRET_FIELDS) delete row[f];
+    }
+
     const json     = JSON.stringify(payload, null, 2);
     const now      = new Date();
     const pad      = n => String(n).padStart(2, '0');
@@ -239,14 +285,29 @@ router.post('/import', async (req, res, next) => {
       });
     }
 
-    // ── Nettoyage des orphelins ────────────────────────────────────────────
-    const { data: cleanData, removed } = cleanBackupData(body.data);
+    // ── Comptes vivants : jamais restaurés, mais servent à résoudre les FK ──
+    const [liveUsers, liveRoles, liveCompany] = await Promise.all([
+      prisma.user.findMany({ select: { id: true } }),
+      prisma.role.findMany({ select: { id: true, nom: true } }),
+      prisma.company.findFirst({ select: { smtpPass: true, whatsappToken: true } }),
+    ]);
+    const liveUserIds = new Set(liveUsers.map((u) => u.id));
+    const liveRoleIds = new Set(liveRoles.map((r) => r.id));
+    const fallbackRoleId =
+      liveRoles.find((r) => r.nom === 'Admin')?.id ?? liveRoles[0]?.id ?? null;
+
+    // ── Nettoyage des orphelins + résolution des FK comptes ────────────────
+    const { data: cleanData, removed } = cleanBackupData(body.data, {
+      userIds: liveUserIds,
+      roleIds: liveRoleIds,
+      fallbackRoleId,
+    });
 
     if (Object.keys(removed).length > 0) {
       console.warn('[backup import] Enregistrements orphelins ignorés :', removed);
     }
 
-    // ── Transaction : truncate all → insert all ───────────────────────────
+    // ── Transaction : truncate (hors comptes) → insert ────────────────────
     let currentStep = '';
     try {
       await prisma.$transaction(
@@ -256,13 +317,26 @@ router.post('/import', async (req, res, next) => {
             SELECT tablename FROM pg_tables
             WHERE schemaname = 'public' AND tablename NOT LIKE '\\_prisma%'
           `;
-          const tnames = trows.map((r) => `"public"."${r.tablename}"`);
+          const tnames = trows
+            .map((r) => r.tablename)
+            .filter((t) => !AUTH_TABLES.includes(t)) // ← comptes préservés
+            .map((t) => `"public"."${t}"`);
           if (tnames.length) {
             await tx.$executeRawUnsafe(`TRUNCATE TABLE ${tnames.join(', ')} RESTART IDENTITY CASCADE`);
           }
           for (const model of INSERT_ORDER) {
             currentStep = `insert:${model}`;
             await insertModel(tx, model, cleanData[model]);
+          }
+          // Réinjecte les secrets d'intégration vivants (absents du backup).
+          if (liveCompany && cleanData.company?.length) {
+            currentStep = 'company:secrets';
+            await tx.company.updateMany({
+              data: {
+                smtpPass: liveCompany.smtpPass,
+                whatsappToken: liveCompany.whatsappToken,
+              },
+            });
           }
         },
         { timeout: 120_000 }
@@ -277,7 +351,10 @@ router.post('/import', async (req, res, next) => {
       ? ` (${Object.entries(removed).map(([k,v]) => `${v} ${k} orphelin(s) ignoré(s)`).join(', ')})`
       : '';
 
-    res.json({ ok: true, message: `Restauration terminée avec succès.${skippedMsg}` });
+    res.json({
+      ok: true,
+      message: `Restauration terminée avec succès. Les comptes utilisateurs et mots de passe n'ont pas été modifiés.${skippedMsg}`,
+    });
   } catch (e) { next(e); }
 });
 

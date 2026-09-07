@@ -261,6 +261,7 @@ model User {
   preferences     UserPreferences?
   notifications   Notification[]
   mouvementsStock MouvementStock[] @relation("UserMouvementsStock")
+  resetTokens     PasswordResetToken[]
 
   @@index([email])
   @@index([roleId])
@@ -284,6 +285,22 @@ model Session {
   @@index([token])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Jeton de réinitialisation de mot de passe (lien envoyé par email, 1 h, à usage unique)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique // sha256 du jeton en clair
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 /// Notifications in-app
