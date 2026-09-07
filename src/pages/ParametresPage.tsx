@@ -522,15 +522,17 @@ function SectionDocuments() {
 
   const [mentionsDevis,   setMentionsDevis]   = useState("");
   const [mentionsFacture, setMentionsFacture] = useState("");
+  const [modalitesPaiement, setModalitesPaiement] = useState("");
 
   useEffect(() => {
     if (!company) return;
     setMentionsDevis(company.mentionsDevis   ?? "");
     setMentionsFacture(company.mentionsFacture ?? "");
+    setModalitesPaiement((company as { modalitesPaiement?: string }).modalitesPaiement ?? "");
   }, [company]);
 
   const mut = useMutation({
-    mutationFn: () => apiPut("/api/company", { mentionsDevis, mentionsFacture }),
+    mutationFn: () => apiPut("/api/company", { mentionsDevis, mentionsFacture, modalitesPaiement }),
     onSuccess:  () => { toast.success("Mentions légales enregistrées"); qc.invalidateQueries({ queryKey: ["company"] }); },
     onError:    (e: Error) => toast.error(e.message),
   });
@@ -550,6 +552,12 @@ function SectionDocuments() {
         <div className="space-y-1.5">
           <Label>Mentions facture</Label>
           <Textarea value={mentionsFacture} onChange={e => setMentionsFacture(e.target.value)} rows={3} placeholder="Tout retard de paiement entraîne des pénalités conformément à la loi." />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Modalités de paiement (gabarit devis)</Label>
+          <Textarea value={modalitesPaiement} onChange={e => setModalitesPaiement(e.target.value)} rows={2}
+            placeholder="50 % à la commande, 50 % à la livraison." />
+          <p className="text-xs text-muted-foreground">Pré-remplit le champ « Modalités de paiement » de chaque nouveau devis (modifiable et masquable par devis).</p>
         </div>
       </div>
 

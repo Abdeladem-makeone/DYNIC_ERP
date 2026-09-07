@@ -50,6 +50,7 @@ export const devisCreateSchema = z.object({
   statut:       z.enum(['BROUILLON', 'ENVOYE', 'ACCEPTE', 'REFUSE', 'EXPIRE']).optional(),
   notes:        z.string().optional(),
   conditions:   z.string().optional(),
+  conditionsVisibles: z.boolean().optional(),
   acompte:      positiveDecimal.optional(),
   devise:       devise,
   tauxChange:   tauxChange,

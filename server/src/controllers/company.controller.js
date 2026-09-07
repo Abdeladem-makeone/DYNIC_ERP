@@ -20,8 +20,9 @@ const companySchema = z.object({
     value: z.string(),
     actif: z.boolean(),
   })).optional(),
-  mentionsDevis:   z.string().max(2000).optional(),
-  mentionsFacture: z.string().max(2000).optional(),
+  mentionsDevis:    z.string().max(2000).optional(),
+  mentionsFacture:  z.string().max(2000).optional(),
+  modalitesPaiement: z.string().max(2000).optional().or(z.literal('')),
   tauxDevises:     z.array(z.object({
     code: z.string().min(3).max(3),
     taux: z.union([z.number().positive(), z.string()]),

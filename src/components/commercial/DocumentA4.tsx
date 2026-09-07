@@ -29,6 +29,8 @@ export interface A4Header {
   echeance?: string | null;
   statut?: string;         // enum DB — filigrane si BROUILLON / ANNULE*
   notes?: string | null;
+  conditions?: string | null;        // modalités de paiement
+  conditionsVisibles?: boolean;      // false → non imprimées
   reference?: string | null;   // ex: devis d'origine
   remiseGlobalPct?: number;
   acompte?: number;
@@ -209,6 +211,7 @@ function buildInnerHtml(
   <div class="totals-block">
     <div class="totals-notes">
       ${(header.acompte ?? 0) > 0 ? `<div class="note-box"><strong>Avance reçue :</strong> ${fmt(header.acompte!)} MAD${header.acompteMode ? ` — ${esc(header.acompteMode)}` : ""}${header.acompteDate ? ` le ${esc(fmtDate(header.acompteDate))}` : ""}</div>` : ""}
+      ${header.conditions && header.conditionsVisibles !== false ? `<div style="margin-top:2mm;white-space:pre-wrap"><strong>Modalités de paiement :</strong> ${esc(header.conditions)}</div>` : ""}
       ${header.notes ? `<div style="margin-top:2mm;white-space:pre-wrap"><strong>Notes :</strong> ${esc(header.notes)}</div>` : ""}
       ${isDevis ? `<div style="margin-top:2mm;font-style:italic">Devis valable 30 jours.</div>` : ""}
       ${isFacture ? `<div style="margin-top:2mm;font-style:italic">Règlement par virement bancaire.${header.echeance ? ` Échéance le ${esc(fmtDate(header.echeance))}.` : ""}</div>` : ""}

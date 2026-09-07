@@ -22,6 +22,7 @@ const DEFAULTS = {
   ],
   mentionsDevis:   "Ce devis est valable 30 jours à compter de sa date d'émission.",
   mentionsFacture: 'Tout retard de paiement entraîne des pénalités conformément à la loi.',
+  modalitesPaiement: '50 % à la commande, 50 % à la livraison.',
   smtpHost:  '',
   smtpPort:  '587',
   smtpUser:  '',
@@ -41,7 +42,7 @@ const ALLOWED = [
   'nom', 'ice', 'if_fiscal', 'rc', 'patente', 'cnss',
   'adresse', 'telephone', 'email', 'site', 'logoUrl',
   'devise', 'formatMontant', 'tauxTva', 'tauxDevises',
-  'mentionsDevis', 'mentionsFacture',
+  'mentionsDevis', 'mentionsFacture', 'modalitesPaiement',
   'smtpHost', 'smtpPort', 'smtpUser', 'smtpPass', 'smtpActif',
   'whatsappActif', 'whatsappPhoneId', 'whatsappToken',
 ];
@@ -56,6 +57,7 @@ export const companyService = {
     return {
       ...safe,
       tauxDevises: safe.tauxDevises ?? DEFAULTS.tauxDevises,
+      modalitesPaiement: safe.modalitesPaiement ?? DEFAULTS.modalitesPaiement,
       smtpPassDefini: Boolean(smtpPass),
       whatsappTokenDefini: Boolean(whatsappToken),
     };

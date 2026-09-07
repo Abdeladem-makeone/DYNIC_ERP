@@ -92,7 +92,8 @@ export const devisService = {
     });
     if (!existing) throw Object.assign(new Error('Devis introuvable'), { status: 404 });
 
-    // LOG-5 — un devis converti en commande n'est plus modifiable, sauf ses notes.
+    // LOG-5 — un devis converti en commande n'est plus modifiable, sauf ses
+    // notes et l'affichage des modalités de paiement (simple bascule visuelle).
     if (existing.commandes.length > 0) {
       const touche = ['lignes', 'clientId', 'objet', 'date', 'validite', 'remiseGlobal', 'acompte', 'conditions']
         .some((k) => (k === 'lignes' ? lignes !== undefined : data[k] !== undefined));
@@ -103,7 +104,14 @@ export const devisService = {
           { status: 409 },
         );
       }
-      return prisma.devis.update({ where: { id }, data: { notes: data.notes }, include: { lignes: true } });
+      return prisma.devis.update({
+        where: { id },
+        data: {
+          ...(data.notes !== undefined ? { notes: data.notes } : {}),
+          ...(data.conditionsVisibles !== undefined ? { conditionsVisibles: data.conditionsVisibles } : {}),
+        },
+        include: { lignes: true },
+      });
     }
 
     const parseDate = (d) => d ? new Date(d.length === 10 ? `${d}T00:00:00.000Z` : d) : undefined;

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Eye, Pencil, ArrowLeft, Send, CheckCircle, XCircle, MessageCircle,
   ShoppingCart, Download, FileText, Trash2, FileDown, Check,
@@ -36,6 +37,8 @@ interface DevisAPI {
   statut: string;
   total: number;
   notes: string | null;
+  conditions?: string | null;
+  conditionsVisibles?: boolean;
   remiseGlobal?: number | string | null;
   envoyeLe?: string | null;
   lignes?: LigneAPI[];
@@ -192,7 +195,15 @@ export default function DevisPage() {
   const [validite, setValidite] = useState(inDays(30));
   const [statut, setStatut] = useState("Brouillon");
   const [notes, setNotes] = useState("");
+  const [conditions, setConditions] = useState("");
+  const [conditionsVisibles, setConditionsVisibles] = useState(true);
   const [remiseGlobal, setRemiseGlobal] = useState(0);
+
+  const { data: company } = useQuery<{ modalitesPaiement?: string }>({
+    queryKey: ["company"],
+    queryFn: () => apiGet("/api/company"),
+    staleTime: 5 * 60_000,
+  });
   const [lignes, setLignes] = useState<Ligne[]>([newLigne("Service")]);
   const [devisLocked, setDevisLocked] = useState<{ numero: string } | null>(null);
 
@@ -295,11 +306,17 @@ export default function DevisPage() {
   const resetForm = () => {
     setClientNom(""); setClientId(""); setObjet(""); setDate(today());
     setValidite(inDays(30)); setStatut("Brouillon"); setNotes(""); setRemiseGlobal(0);
+    setConditions(""); setConditionsVisibles(true);
     setLignes([newLigne("Service")]);
     setDevisLocked(null);
   };
 
-  const openCreate = () => { resetForm(); setEditingId(null); setView("form"); };
+  const openCreate = () => {
+    resetForm();
+    setConditions(company?.modalitesPaiement ?? "");   // gabarit société pré-rempli
+    setEditingId(null);
+    setView("form");
+  };
 
   const openEdit = (d: DevisAPI) => {
     setEditingId(d.id);
@@ -310,6 +327,8 @@ export default function DevisPage() {
     setValidite(d.validite?.slice(0, 10) ?? inDays(30));
     setStatut(statutLabel(d.statut));
     setNotes(d.notes ?? "");
+    setConditions(d.conditions ?? "");
+    setConditionsVisibles(d.conditionsVisibles ?? true);
     setRemiseGlobal(Number(d.remiseGlobal) || 0);
     setLignes([newLigne("Service")]);
     setDevisLocked(null);
@@ -355,6 +374,8 @@ export default function DevisPage() {
       validite: isoDate(validite),
       statut: STATUT_TO_DB[statut] ?? "BROUILLON",
       notes,
+      conditions,
+      conditionsVisibles,
       remiseGlobal: remiseGlobal || 0,
       lignes: lignes.map(ligneToApi),
     };
@@ -475,7 +496,7 @@ export default function DevisPage() {
             )}
 
             <div className="rounded-lg border bg-card p-4 shadow-card space-y-3">
-              <h3 className="text-sm font-semibold text-foreground">Remise globale, conditions & notes</h3>
+              <h3 className="text-sm font-semibold text-foreground">Modalités de paiement, remise & notes</h3>
               {!devisLocked && (
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1.5">
@@ -485,8 +506,28 @@ export default function DevisPage() {
                   </div>
                 </div>
               )}
-              <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
-                placeholder="Délai de réalisation, conditions de paiement…" />
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label>Modalités de paiement</Label>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                    <Switch checked={conditionsVisibles} onCheckedChange={setConditionsVisibles} />
+                    Afficher sur le devis
+                  </label>
+                </div>
+                <Textarea value={conditions} disabled={devisLocked}
+                  onChange={e => setConditions(e.target.value)} rows={2}
+                  placeholder="Ex. : 50 % à la commande, 50 % à la livraison." />
+                {!conditionsVisibles && (
+                  <p className="text-xs text-muted-foreground">Masquées — le devis imprimé n'affichera pas cette mention.</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Notes internes</Label>
+                <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
+                  placeholder="Délai de réalisation, remarques…" />
+              </div>
             </div>
 
             <div className="flex justify-between items-center">
@@ -504,7 +545,7 @@ export default function DevisPage() {
         </form>
 
         <DocumentA4 open={apercu} onClose={() => setApercu(false)}
-          header={{ type: "devis", numero: apercuRef, date, statut: STATUT_TO_DB[statut], notes, remiseGlobalPct: remiseGlobal }}
+          header={{ type: "devis", numero: apercuRef, date, statut: STATUT_TO_DB[statut], notes, conditions, conditionsVisibles, remiseGlobalPct: remiseGlobal }}
           party={{ nom: clientNom }} lignes={lignes} />
       </div>
     );
@@ -631,6 +672,8 @@ export default function DevisPage() {
             header={{
               type: "devis", numero: apercuTarget.d.numero, date: apercuTarget.d.date,
               statut: apercuTarget.d.statut, notes: apercuTarget.d.notes ?? undefined,
+              conditions: apercuTarget.d.conditions ?? undefined,
+              conditionsVisibles: apercuTarget.d.conditionsVisibles ?? true,
               remiseGlobalPct: Number(apercuTarget.d.remiseGlobal) || 0,
             }}
             party={{
@@ -728,6 +771,8 @@ export default function DevisPage() {
           header={{
             type: "devis", numero: apercuTarget.d.numero, date: apercuTarget.d.date,
             statut: apercuTarget.d.statut, notes: apercuTarget.d.notes ?? undefined,
+            conditions: apercuTarget.d.conditions ?? undefined,
+            conditionsVisibles: apercuTarget.d.conditionsVisibles ?? true,
           }}
           party={{ nom: apercuTarget.d.client.nom }}
           lignes={apercuTarget.lignes} />

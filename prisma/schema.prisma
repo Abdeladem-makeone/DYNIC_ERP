@@ -359,6 +359,7 @@ model Company {
   // Documents
   mentionsDevis   String? @db.Text
   mentionsFacture String? @db.Text
+  modalitesPaiement String? @db.Text // gabarit pré-rempli des modalités de paiement d'un devis
 
   // Intégrations — SMTP
   smtpHost  String?
@@ -449,7 +450,8 @@ model Devis {
   date         DateTime    @default(now())
   validite     DateTime?
   notes        String?
-  conditions   String?
+  conditions   String?     // modalités de paiement (ex. « 50 % à la commande, 50 % à la livraison »)
+  conditionsVisibles Boolean @default(true) // affichage sur le devis imprimé
   acompte      Decimal     @default(0) @db.Decimal(12, 2)
   remiseGlobal Decimal     @default(0) @db.Decimal(5, 2)
   envoyeLe     DateTime? // Phase 8 (M6) — dernier envoi par email
