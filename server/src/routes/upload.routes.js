@@ -17,7 +17,9 @@ import { checkRole } from '../middleware/checkRole.js';
 const router = Router();
 router.use(verifyJWT);
 
-const MAX_SIZE_BYTES = 512 * 1024; // 512 Ko — largement suffisant pour un logo
+// Les images sont redimensionnées côté client (src/lib/image.ts) avant l'envoi ;
+// 1 Mo est une marge de sécurité confortable pour un logo ou une photo de profil.
+const MAX_SIZE_BYTES = 1024 * 1024;
 // SVG volontairement exclu : un SVG peut embarquer <script> (XSS si rendu inline).
 const ALLOWED_TYPES  = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -34,7 +36,10 @@ const MAGIC = {
     b.subarray(8, 12).toString('ascii') === 'WEBP',
 };
 
-router.post('/logo', checkRole('parametres', 'write'), (req, res) => {
+// `/logo` (paramètres entreprise) et `/image` (photo de profil, catalogue…)
+// partagent la même validation. `/image` ne demande pas la permission
+// « parametres » — tout utilisateur authentifié peut changer sa propre photo.
+const handleUpload = (req, res) => {
   const { data } = req.body;
 
   if (!data || typeof data !== 'string') {
@@ -72,6 +77,9 @@ router.post('/logo', checkRole('parametres', 'write'), (req, res) => {
 
   // Renvoie le data URL (stocké tel quel pour l'instant).
   res.json({ url: `data:${mimeType};base64,${buf.toString('base64')}` });
-});
+};
+
+router.post('/logo',  checkRole('parametres', 'write'), handleUpload);
+router.post('/image', handleUpload);
 
 export default router;

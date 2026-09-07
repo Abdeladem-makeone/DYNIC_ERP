@@ -75,8 +75,8 @@ export const authController = {
 
   async updateMe(req, res, next) {
     try {
-      const { nom, prenom, passwordActuel, passwordNouveau } = req.body;
-      const user = await authService.updateMe(req.user.id, { nom, prenom, passwordActuel, passwordNouveau });
+      const { nom, prenom, avatar, passwordActuel, passwordNouveau } = req.body;
+      const user = await authService.updateMe(req.user.id, { nom, prenom, avatar, passwordActuel, passwordNouveau });
       res.json({ user });
     } catch (e) { next(e); }
   },

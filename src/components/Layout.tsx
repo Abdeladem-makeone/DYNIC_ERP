@@ -352,8 +352,10 @@ function ProfileDropdown() {
     <Dropdown
       trigger={
         <button className="flex items-center gap-2 pl-1 pr-2 h-9 rounded-lg hover:bg-muted transition-colors">
-          <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-[11px] font-bold text-primary-foreground">
-            {initials}
+          <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-[11px] font-bold text-primary-foreground overflow-hidden">
+            {user?.avatar
+              ? <img src={user.avatar} alt="" className="w-full h-full object-cover" />
+              : initials}
           </div>
           <span className="text-sm font-medium hidden sm:block">{user?.nom ?? "Profil"}</span>
           <ChevronDown size={13} className="text-muted-foreground hidden sm:block" />

@@ -16,6 +16,7 @@ const userPublic = (user) => ({
   email:  user.email,
   nom:    user.nom,
   prenom: user.prenom,
+  avatar: user.avatar ?? null,
   role:   user.role,
 });
 
@@ -167,7 +168,7 @@ export const authService = {
     return userPublic(user);
   },
 
-  async updateMe(userId, { nom, prenom, passwordActuel, passwordNouveau }) {
+  async updateMe(userId, { nom, prenom, avatar, passwordActuel, passwordNouveau }) {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw Object.assign(new Error('Utilisateur introuvable'), { status: 404 });
 
@@ -175,6 +176,7 @@ export const authService = {
 
     if (nom    !== undefined) data.nom    = nom;
     if (prenom !== undefined) data.prenom = prenom;
+    if (avatar !== undefined) data.avatar = avatar || null;
 
     if (passwordNouveau) {
       if (!passwordActuel)

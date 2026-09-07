@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { toast }     from "@/components/ui/sonner";
 import { useAuth }   from "@/contexts/AuthContext";
-import { apiFetch, apiGet, apiPut } from "@/lib/api";
+import { apiFetch, apiGet, apiPost, apiPut } from "@/lib/api";
+import { compressImage } from "@/lib/image";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -54,6 +55,7 @@ export default function MonProfilPage() {
   // ── Profil local state ──────────────────────────────────────────────────────
   const [profil, setProfil] = useState({ nom: "", prenom: "", email: "", photo: "" });
   const [pwd,    setPwd]    = useState({ actuel: "", nouveau: "", confirmer: "" });
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -62,6 +64,7 @@ export default function MonProfilPage() {
         nom:    user.nom    ?? "",
         prenom: user.prenom ?? "",
         email:  user.email  ?? "",
+        photo:  user.avatar ?? "",
       }));
     }
   }, [user]);
@@ -100,7 +103,7 @@ export default function MonProfilPage() {
   // ── Mutations ───────────────────────────────────────────────────────────────
 
   const profilMut = useMutation({
-    mutationFn: (data: { nom: string; prenom?: string }) =>
+    mutationFn: (data: { nom: string; prenom?: string; avatar?: string | null }) =>
       apiFetch("/api/auth/me", {
         method:  "PUT",
         headers: { "Content-Type": "application/json" },
@@ -111,7 +114,7 @@ export default function MonProfilPage() {
       }),
     onSuccess: async () => {
       toast.success("Profil enregistré");
-      await refreshUser(); // Met à jour le nom dans la topbar
+      await refreshUser(); // Met à jour le nom et la photo dans la topbar
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -144,18 +147,45 @@ export default function MonProfilPage() {
 
   // ── Handlers ────────────────────────────────────────────────────────────────
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // permet de re-sélectionner le même fichier
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    setProfil(p => ({ ...p, photo: url }));
-    toast.info("Photo en prévisualisation — upload bientôt disponible");
+    if (file.size > 12 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 12 Mo)"); return; }
+    setUploadingPhoto(true);
+    try {
+      const data = await compressImage(file, { maxDim: 256, quality: 0.85 });
+      const res  = await apiPost<{ url: string }>("/api/upload/image", { data });
+      setProfil(p => ({ ...p, photo: res.url }));
+      profilMut.mutate({
+        nom:    profil.nom.trim() || (user?.nom ?? ""),
+        prenom: profil.prenom.trim() || undefined,
+        avatar: res.url,
+      });
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const removePhoto = () => {
+    setProfil(p => ({ ...p, photo: "" }));
+    profilMut.mutate({
+      nom:    profil.nom.trim() || (user?.nom ?? ""),
+      prenom: profil.prenom.trim() || undefined,
+      avatar: null,
+    });
   };
 
   const saveProfil = (e: React.FormEvent) => {
     e.preventDefault();
     if (!profil.nom.trim()) { toast.error("Le nom est requis"); return; }
-    profilMut.mutate({ nom: profil.nom.trim(), prenom: profil.prenom.trim() || undefined });
+    profilMut.mutate({
+      nom:    profil.nom.trim(),
+      prenom: profil.prenom.trim() || undefined,
+      avatar: profil.photo || null,
+    });
   };
 
   const savePassword = (e: React.FormEvent) => {
@@ -163,7 +193,10 @@ export default function MonProfilPage() {
     if (!pwd.actuel) { toast.error("Le mot de passe actuel est requis"); return; }
     if (!pwd.nouveau) { toast.error("Le nouveau mot de passe est requis"); return; }
     if (pwd.nouveau !== pwd.confirmer) { toast.error("Les mots de passe ne correspondent pas"); return; }
-    if (pwd.nouveau.length < 8) { toast.error("Mot de passe trop court (8 caractères min.)"); return; }
+    if (pwd.nouveau.length < 12 || !/[A-Za-zÀ-ÿ]/.test(pwd.nouveau) || !/[0-9]/.test(pwd.nouveau)) {
+      toast.error("Mot de passe trop faible : 12 caractères min., avec au moins une lettre et un chiffre.");
+      return;
+    }
     pwdMut.mutate({ passwordActuel: pwd.actuel, passwordNouveau: pwd.nouveau });
   };
 
@@ -199,30 +232,41 @@ export default function MonProfilPage() {
           <div className="flex items-center gap-4">
             <div className="relative">
               <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center overflow-hidden">
-                {profil.photo
-                  ? <img src={profil.photo} alt="avatar" className="w-full h-full object-cover" />
-                  : <span className="text-2xl font-bold text-primary-foreground">{initials}</span>
+                {uploadingPhoto
+                  ? <Loader2 size={20} className="animate-spin text-primary-foreground" />
+                  : profil.photo
+                    ? <img src={profil.photo} alt="avatar" className="w-full h-full object-cover" />
+                    : <span className="text-2xl font-bold text-primary-foreground">{initials}</span>
                 }
               </div>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary border-2 border-background flex items-center justify-center hover:opacity-90"
+                disabled={uploadingPhoto}
+                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary border-2 border-background flex items-center justify-center hover:opacity-90 disabled:opacity-50"
               >
                 <Camera size={11} className="text-primary-foreground" />
               </button>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handlePhotoChange} />
             </div>
             <div>
               <p className="text-sm font-semibold text-foreground">
                 {[profil.prenom, profil.nom].filter(Boolean).join(" ") || profil.email}
               </p>
               <p className="text-xs text-muted-foreground">{profil.email}</p>
-              {user?.role && (
-                <span className="text-[10px] bg-primary/10 text-primary font-medium px-1.5 py-0.5 rounded mt-0.5 inline-block">
-                  {user.role.nom}
-                </span>
-              )}
+              <div className="flex items-center gap-2 mt-1">
+                {user?.role && (
+                  <span className="text-[10px] bg-primary/10 text-primary font-medium px-1.5 py-0.5 rounded inline-block">
+                    {user.role.nom}
+                  </span>
+                )}
+                {profil.photo && !uploadingPhoto && (
+                  <button type="button" onClick={removePhoto}
+                    className="text-[11px] text-muted-foreground hover:text-destructive hover:underline">
+                    Retirer la photo
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

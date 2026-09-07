@@ -16,6 +16,7 @@ export interface AuthUser {
   email:  string;
   nom:    string;
   prenom: string | null;
+  avatar: string | null;
   role:   UserRole;
 }
 

@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea }  from "@/components/ui/textarea";
 import { toast }     from "@/components/ui/sonner";
 import { apiGet, apiPost, apiPut, apiDelete, apiFetch } from "@/lib/api";
+import { compressImage } from "@/lib/image";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -78,21 +79,20 @@ function SectionEntreprise() {
 
   const handleLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // permet de re-sélectionner le même fichier
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { toast.error("Logo trop volumineux (max 2 Mo)"); return; }
+    if (file.size > 12 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 12 Mo)"); return; }
     setUploading(true);
-    const reader = new FileReader();
-    reader.onload = async ev => {
-      const data = ev.target?.result as string;
-      try {
-        const res = await apiPost<{ url: string }>("/api/upload/logo", { data });
-        setForm(f => ({ ...f, logoUrl: res.url }));
-        toast.success("Logo chargé");
-      } catch (e) {
-        toast.error((e as Error).message);
-      } finally { setUploading(false); }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const data = await compressImage(file, { maxDim: 512, quality: 0.9 });
+      const res  = await apiPost<{ url: string }>("/api/upload/logo", { data });
+      setForm(f => ({ ...f, logoUrl: res.url }));
+      toast.success("Logo chargé — pensez à enregistrer");
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const mut = useMutation({
@@ -121,9 +121,9 @@ function SectionEntreprise() {
               {uploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
               {uploading ? "Chargement…" : "Importer le logo"}
             </span>
-            <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleLogo} disabled={uploading} />
+            <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleLogo} disabled={uploading} />
           </label>
-          <p className="text-xs text-muted-foreground mt-0.5">PNG, SVG ou JPG · max 2 Mo</p>
+          <p className="text-xs text-muted-foreground mt-0.5">PNG, JPG ou WebP · redimensionné automatiquement</p>
         </div>
       </div>
 

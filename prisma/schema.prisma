@@ -248,6 +248,7 @@ model User {
   password    String // bcrypt hash — jamais en clair
   nom         String
   prenom      String?
+  avatar      String?   @db.Text // data URL (photo de profil, redimensionnée client)
   roleId      String
   isActive    Boolean   @default(true)
   lastLoginAt DateTime?
