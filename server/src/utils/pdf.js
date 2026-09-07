@@ -8,17 +8,19 @@ import PDFDocument from 'pdfkit';
 
 // ─── Constantes visuelles ─────────────────────────────────────────────────────
 
+// Palette alignée sur l'aperçu A4 (src/components/commercial/DocumentA4.tsx).
 const C = {
-  teal:      '#0D9488',
-  tealDark:  '#0F766E',
-  tealLight: '#CCFBF1',
+  teal:      '#18a78a',
+  tealDark:  '#129174',
+  tealLight: '#e8f6f2',
   white:     '#FFFFFF',
-  slate900:  '#0F172A',
+  slate900:  '#0f1722',
   slate700:  '#334155',
   slate500:  '#64748B',
+  slate400:  '#94A3B8',
   slate300:  '#CBD5E1',
-  slate100:  '#F1F5F9',
-  slate50:   '#F8FAFC',
+  slate100:  '#eef0f3',
+  slate50:   '#fafbfc',
 };
 
 const FONT_REGULAR = 'Helvetica';
@@ -360,7 +362,18 @@ export function generatePdf({ type, doc, company }) {
       .text(montantEnLettres(ttc), GUTTER + 10, y + 15, { width: CW - 20, lineBreak: false });
     y += 40;
 
-    // ── 7. NOTES ──────────────────────────────────────────────────────────────
+    // ── 7. MODALITÉS DE PAIEMENT + NOTES ─────────────────────────────────────
+
+    // Modalités de paiement : identiques à l'aperçu A4 (doc.conditions), masquables.
+    if (doc.conditions && doc.conditionsVisibles !== false) {
+      const modH = Math.max(30, pdf.heightOfString(doc.conditions, { width: CW - 20 }) + 20);
+      pdf.rect(GUTTER, y, 3, modH).fill(C.teal);
+      pdf.font(FONT_BOLD).fontSize(8).fillColor(C.teal)
+        .text('Modalités de paiement :', GUTTER + 10, y + 4, { lineBreak: false });
+      pdf.font(FONT_REGULAR).fontSize(8.5).fillColor(C.slate700)
+        .text(doc.conditions, GUTTER + 10, y + 14, { width: CW - 20 });
+      y += modH + 10;
+    }
 
     if (doc.notes) {
       pdf.rect(GUTTER, y, 3, 30).fill(C.teal);
@@ -394,7 +407,7 @@ export function generatePdf({ type, doc, company }) {
     // ── 9. PIED DE PAGE LÉGAL ──────────────────────────────────────────────────
 
     const footY = pdf.page.height - 55;
-    pdf.rect(0, footY, W, 55).fill('#F0FDF4');
+    pdf.rect(0, footY, W, 55).fill('#f4faf8');
     pdf.moveTo(0, footY).lineTo(W, footY).lineWidth(2).stroke(C.teal);
 
     const legalLines = [

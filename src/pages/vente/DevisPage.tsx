@@ -111,17 +111,6 @@ function ligneToApi(l: Ligne) {
   };
 }
 
-async function downloadPdf(id: string, numero: string) {
-  const res = await apiFetch(`/api/devis/${id}/pdf`);
-  if (!res.ok) { return; }
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `Devis-${numero}.pdf`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function exportCSV(devis: DevisAPI[]) {
   const rows = [
@@ -342,6 +331,17 @@ export default function DevisPage() {
   };
 
   const openDetail = (d: DevisAPI) => { setDetailId(d.id); setView("detail"); };
+
+  // Aperçu depuis la liste : on charge les lignes puis on ouvre le même rendu A4
+  // que l'aperçu du détail (source unique pour l'écran ET l'export PDF).
+  const openApercu = async (d: DevisAPI) => {
+    try {
+      const full = await apiGet<DevisAPI>(`/api/devis/${d.id}`);
+      setApercuTarget({ d: full, lignes: (full.lignes ?? []).map(apiLigneToLigne) });
+    } catch {
+      toast.error("Impossible de charger le devis pour l'aperçu");
+    }
+  };
 
   // ── Validation ───────────────────────────────────────────────────────────────
 
@@ -595,11 +595,7 @@ export default function DevisPage() {
           </Button>
           <Button size="sm" variant="outline" className="gap-1.5"
             onClick={() => setApercuTarget({ d, lignes: detailLignes })}>
-            <Eye size={13} /> Aperçu
-          </Button>
-          <Button size="sm" variant="outline" className="gap-1.5"
-            onClick={() => downloadPdf(d.id, d.numero)}>
-            <FileDown size={13} /> PDF
+            <Eye size={13} /> Aperçu / PDF
           </Button>
           {d.statut === "ACCEPTE" && !d.commandeId && (
             <Button size="sm" className="gap-1.5"
@@ -738,7 +734,7 @@ export default function DevisPage() {
                     <td onClick={e => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-0.5">
                         <button onClick={() => openDetail(d)} title="Voir" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><Eye size={14} /></button>
-                        <button onClick={() => downloadPdf(d.id, d.numero)} title="Télécharger PDF" className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors"><FileDown size={14} /></button>
+                        <button onClick={() => openApercu(d)} title="Aperçu / PDF" className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors"><FileDown size={14} /></button>
                         <button onClick={() => openEdit(d)} title="Modifier" className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"><Pencil size={14} /></button>
                         {d.statut !== "ACCEPTE" && d.statut !== "REFUSE" && (
                           <button onClick={() => envoyerMut.mutate(d.id)} disabled={envoyerMut.isPending}
@@ -773,8 +769,13 @@ export default function DevisPage() {
             statut: apercuTarget.d.statut, notes: apercuTarget.d.notes ?? undefined,
             conditions: apercuTarget.d.conditions ?? undefined,
             conditionsVisibles: apercuTarget.d.conditionsVisibles ?? true,
+            remiseGlobalPct: Number(apercuTarget.d.remiseGlobal) || 0,
           }}
-          party={{ nom: apercuTarget.d.client.nom }}
+          party={{
+            nom: apercuTarget.d.client.nom, adresse: apercuTarget.d.client.adresse,
+            ville: apercuTarget.d.client.ville, ice: apercuTarget.d.client.ice,
+            if_fiscal: apercuTarget.d.client.if_fiscal, telephone: apercuTarget.d.client.telephone,
+          }}
           lignes={apercuTarget.lignes} />
       )}
     </div>

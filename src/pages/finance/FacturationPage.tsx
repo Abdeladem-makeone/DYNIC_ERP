@@ -329,19 +329,7 @@ function PaiementsDialog({ factureId, open, onClose }: {
   );
 }
 
-// ─── Téléchargement PDF / Export CSV ──────────────────────────────────────────
-
-async function downloadPdf(id: string, numero: string) {
-  const res = await apiFetch(`/api/factures/${id}/pdf`);
-  if (!res.ok) { return; }
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `Facture-${numero}.pdf`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+// ─── Export CSV ──────────────────────────────────────────────────────────────
 
 function exportCSV(data: Facture[]) {
   const rows = [
@@ -870,10 +858,7 @@ export default function FacturationPage() {
                         <button onClick={() => setPaiementsTarget(f.id)} className="p-1.5 rounded hover:bg-accent text-primary hover:text-accent-foreground transition-colors" title="Gérer les paiements">
                           <Banknote size={14} />
                         </button>
-                        <button onClick={() => openApercu(f)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Aperçu">
-                          <Eye size={14} />
-                        </button>
-                        <button onClick={() => downloadPdf(f.id, f.numero)} className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors" title="Télécharger PDF">
+                        <button onClick={() => openApercu(f)} className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors" title="Aperçu / PDF">
                           <FileDown size={14} />
                         </button>
                         {f.statut !== "ANNULEE" && (

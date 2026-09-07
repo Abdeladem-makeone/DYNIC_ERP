@@ -65,8 +65,9 @@ const esc = (s: unknown) =>
 
 const A4_CSS = `
   .a4 { width:210mm; min-height:297mm; background:#fff; padding:18mm 16mm 26mm; box-sizing:border-box;
-        font-family:'Inter',system-ui,sans-serif; font-size:10.5pt; color:#111; line-height:1.45; position:relative; }
-  .a4 * { box-sizing:border-box; }
+        font-family:'Inter',system-ui,sans-serif; font-size:10.5pt; color:#111; line-height:1.45; position:relative;
+        -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .a4 * { box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .a4 .doc-head { display:flex; justify-content:space-between; align-items:flex-start;
         border-bottom:2px solid #18a78a; padding-bottom:8mm; margin-bottom:6mm; }
   .a4 .brand .logo { height:14mm; max-width:70mm; object-fit:contain; }
@@ -279,7 +280,9 @@ export function DocumentA4({
       `<!doctype html><html lang="fr"><head><meta charset="utf-8"/>` +
         `<title>${esc(header.typeLabel ?? TYPE_LABEL[header.type])} ${esc(header.numero)}</title>` +
         `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/>` +
-        `<style>@page{size:A4;margin:0}body{margin:0;background:#fff}${A4_CSS}</style></head>` +
+        `<style>@page{size:A4;margin:0}` +
+        `body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}` +
+        `${A4_CSS}</style></head>` +
         `<body><div class="a4">${inner}</div></body></html>`,
     );
     w.document.close();
