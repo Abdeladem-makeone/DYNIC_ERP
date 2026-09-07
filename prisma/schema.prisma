@@ -1846,7 +1846,8 @@ enum JobProductionStatut {
 }
 
 /// Machine de production (laser CO2, CNC router…).
-/// `tauxHoraire` : coût interne DH/h pour le chiffrage des devis.
+/// Coût interne pour le chiffrage des devis — tarifs optionnels et cumulables :
+/// `tauxHoraire` (DH/h), `coutFeuille` (DH/feuille), `coutPiece` (DH/pièce).
 /// `heuresUsage` : compteur cumulé, incrémenté une seule fois à la clôture
 /// d'un JobProduction (garanti par `JobProduction.compteurApplique`).
 model Machine {
@@ -1864,6 +1865,8 @@ model Machine {
   prixAchat      Decimal?    @db.Decimal(14, 2)
   garantieFin    DateTime?
   tauxHoraire    Decimal     @default(0) @db.Decimal(10, 2)
+  coutFeuille    Decimal?    @db.Decimal(10, 2)
+  coutPiece      Decimal?    @db.Decimal(10, 2)
   heuresUsage    Float       @default(0)
   actif          Boolean     @default(true)
   notes          String?     @db.Text

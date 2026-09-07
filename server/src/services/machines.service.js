@@ -13,7 +13,7 @@ const MACHINE_FIELDS = [
   'nom', 'type', 'modele', 'marque', 'numeroSerie', 'fournisseurId',
   'localisation', 'surfaceTravail', 'puissance', 'notes', 'actif',
 ];
-const MACHINE_DECIMALS = ['prixAchat', 'tauxHoraire'];
+const MACHINE_DECIMALS = ['prixAchat', 'tauxHoraire', 'coutFeuille', 'coutPiece'];
 const MACHINE_DATES = ['dateAchat', 'garantieFin'];
 
 const MACHINE_NULLABLE = ['modele', 'marque', 'numeroSerie', 'fournisseurId', 'localisation', 'surfaceTravail', 'puissance', 'notes'];
@@ -24,7 +24,13 @@ function pickMachine(body) {
     if (body[k] === undefined) continue;
     data[k] = MACHINE_NULLABLE.includes(k) ? (body[k] || null) : body[k];
   }
-  for (const k of MACHINE_DECIMALS) if (body[k] !== undefined) data[k] = num(body[k]);
+  // '' → null pour les tarifs optionnels (coutFeuille / coutPiece / prixAchat).
+  // tauxHoraire n'est pas nullable : '' → 0.
+  for (const k of MACHINE_DECIMALS) {
+    if (body[k] === undefined) continue;
+    const empty = body[k] === '' || body[k] === null;
+    data[k] = empty ? (k === 'tauxHoraire' ? 0 : null) : Number(body[k]);
+  }
   for (const k of MACHINE_DATES) if (body[k] !== undefined) data[k] = parseDate(body[k]) ?? null;
   if (body.heuresUsage !== undefined) data.heuresUsage = Number(body.heuresUsage) || 0;
   return data;

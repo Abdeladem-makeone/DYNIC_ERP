@@ -31,6 +31,8 @@ interface Machine {
   surfaceTravail?: string | null;
   puissance?: string | null;
   tauxHoraire: number | string;
+  coutFeuille?: number | string | null;
+  coutPiece?: number | string | null;
   heuresUsage: number;
   actif: boolean;
   _count?: { composants: number; parametres: number; jobs: number };
@@ -40,7 +42,7 @@ const emptyForm = () => ({
   nom: "", type: "LASER_CO2",
   modele: "", marque: "", numeroSerie: "",
   localisation: "", surfaceTravail: "", puissance: "",
-  tauxHoraire: "", notes: "",
+  tauxHoraire: "", coutFeuille: "", coutPiece: "", notes: "",
 });
 
 function typeLabel(t: string) {
@@ -112,7 +114,10 @@ export default function MachinesPage() {
       nom: m.nom, type: m.type,
       modele: m.modele ?? "", marque: m.marque ?? "", numeroSerie: m.numeroSerie ?? "",
       localisation: m.localisation ?? "", surfaceTravail: m.surfaceTravail ?? "",
-      puissance: m.puissance ?? "", tauxHoraire: String(m.tauxHoraire ?? ""), notes: "",
+      puissance: m.puissance ?? "", tauxHoraire: String(m.tauxHoraire ?? ""),
+      coutFeuille: m.coutFeuille != null ? String(m.coutFeuille) : "",
+      coutPiece: m.coutPiece != null ? String(m.coutPiece) : "",
+      notes: "",
     });
     setShowForm(true);
   };
@@ -125,6 +130,9 @@ export default function MachinesPage() {
     (["modele", "marque", "numeroSerie", "localisation", "surfaceTravail", "puissance", "notes"] as const)
       .forEach((k) => { if (form[k]) body[k] = form[k]; });
     if (form.tauxHoraire !== "") body.tauxHoraire = Number(form.tauxHoraire);
+    // Tarifs optionnels : envoyer la valeur, ou null en édition pour effacer.
+    body.coutFeuille = form.coutFeuille !== "" ? Number(form.coutFeuille) : (editId ? null : undefined);
+    body.coutPiece = form.coutPiece !== "" ? Number(form.coutPiece) : (editId ? null : undefined);
     editId ? updateMut.mutate({ id: editId, body }) : createMut.mutate(body);
   };
 
@@ -181,9 +189,19 @@ export default function MachinesPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Taux horaire (DH/h)</Label>
+              <Label>Coût horaire (DH/h)</Label>
               <Input type="number" step="0.01" min="0" value={form.tauxHoraire}
                 onChange={(e) => set("tauxHoraire", e.target.value)} placeholder="120" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Coût / feuille (DH)</Label>
+              <Input type="number" step="0.01" min="0" value={form.coutFeuille}
+                onChange={(e) => set("coutFeuille", e.target.value)} placeholder="ex. 60" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Coût / pièce (DH)</Label>
+              <Input type="number" step="0.01" min="0" value={form.coutPiece}
+                onChange={(e) => set("coutPiece", e.target.value)} placeholder="ex. 8" />
             </div>
             <div className="space-y-1.5">
               <Label>Marque</Label>
@@ -252,13 +270,15 @@ export default function MachinesPage() {
                 {!m.actif && <Badge variant="destructive" className="text-[10px]">Inactive</Badge>}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
-                <div className="flex items-center gap-1.5 text-muted-foreground">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
                   <Gauge size={12} /> {Number(m.tauxHoraire) || 0} DH/h
-                </div>
-                <div className="flex items-center gap-1.5 text-muted-foreground">
+                </span>
+                {m.coutFeuille != null && <span>· {Number(m.coutFeuille)} DH/feuille</span>}
+                {m.coutPiece != null && <span>· {Number(m.coutPiece)} DH/pièce</span>}
+                <span className="flex items-center gap-1.5">
                   <Clock size={12} /> {fmtNum(m.heuresUsage)} h cumulées
-                </div>
+                </span>
               </div>
 
               <div className="flex items-center gap-3 mt-3 pt-3 border-t text-[11px] text-muted-foreground">

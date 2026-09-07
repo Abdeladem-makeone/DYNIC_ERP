@@ -42,6 +42,7 @@ interface MachineDetail {
   id: string; nom: string; type: string; modele?: string | null; marque?: string | null;
   numeroSerie?: string | null; localisation?: string | null; surfaceTravail?: string | null;
   puissance?: string | null; tauxHoraire: number | string; heuresUsage: number; actif: boolean;
+  coutFeuille?: number | string | null; coutPiece?: number | string | null;
   notes?: string | null;
   composants: Composant[]; parametres: Recette[]; jobs: Job[];
 }
@@ -152,6 +153,8 @@ export default function MachineFichePage() {
                 ["Surface de travail", m.surfaceTravail],
                 ["Puissance", m.puissance],
                 ["Localisation", m.localisation],
+                ["Coût / feuille", m.coutFeuille != null ? `${Number(m.coutFeuille)} DH` : null],
+                ["Coût / pièce", m.coutPiece != null ? `${Number(m.coutPiece)} DH` : null],
               ].map(([k, v]) => (
                 <div key={k as string}>
                   <dt className="text-xs text-muted-foreground">{k}</dt>

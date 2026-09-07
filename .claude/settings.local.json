@@ -51,7 +51,9 @@
       "Bash(git checkout *)",
       "Bash(echo \"EXIT: $?\")",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/api/machines)",
-      "Bash(curl -s http://localhost:3000/api/machines)"
+      "Bash(curl -s http://localhost:3000/api/machines)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill //PID 28092 //F)"
     ],
     "defaultMode": "dontAsk"
   },

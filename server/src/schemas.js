@@ -255,6 +255,8 @@ export const machineCreateSchema = z.object({
   garantieFin:    dateStr,
   prixAchat:      decimalStr.optional(),
   tauxHoraire:    decimalStr.optional(),
+  coutFeuille:    decimalStr.or(z.literal('')).optional().nullable(),
+  coutPiece:      decimalStr.or(z.literal('')).optional().nullable(),
   actif:          z.boolean().optional(),
   notes:          z.string().optional(),
 }).passthrough();
