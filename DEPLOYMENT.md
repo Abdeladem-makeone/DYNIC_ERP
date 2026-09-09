@@ -1,108 +1,112 @@
-# Déploiement — Vercel (frontend) + Railway (backend)
+# Déploiement — tout sur Vercel
+
+Frontend **et** backend sur un seul projet Vercel.
 
 ```
-Navigateur
-  └─ https://<projet>.vercel.app        Frontend (build Vite statique)
-       └─ /api/*  ──[proxy vercel.json]──►  https://<service>.up.railway.app   Backend Express
-                                                 └─►  Supabase PostgreSQL
+https://<projet>.vercel.app
+  ├─ /                 → SPA React/Vite (build statique, dossier dist/)
+  └─ /api/*            → fonction serverless  api/[[...path]].js  (app Express)
+                            └─►  Supabase PostgreSQL
+  cron quotidien 07:00 → /api/cron/relances   (relances factures J+7 / J+15)
 ```
 
-- **Frontend** : SPA React/Vite → **Vercel**. `vercel.json` proxifie `/api/*` vers Railway
-  (tout reste *same-origin* : pas de CORS, cookies `SameSite=Strict` OK).
-- **Backend** : Express + Prisma (process persistant) → **Railway** (`railway.json`).
-- **Base** : Supabase PostgreSQL (inchangée).
+- **`api/[[...path]].js`** — catch-all : réutilise l'app Express existante
+  (`createApp()` de `server/src/app.js`) comme handler serverless.
+- **`api/cron/relances.js`** — remplace le `setInterval` de `server/index.js`
+  (impossible en serverless), déclenché par un **Vercel Cron** (`vercel.json`).
+- Frontend et API sur la **même origine** → pas de CORS, cookie `SameSite=Strict`.
+- **`server/index.js`** n'est plus utilisé (il reste pour un run local / une alternative
+  Railway via `railway.json`).
 
-Fichiers de config déjà dans le repo : [`vercel.json`](vercel.json), [`railway.json`](railway.json),
-[`.env.production.example`](.env.production.example).
+Config : [`vercel.json`](vercel.json), [`.vercelignore`](.vercelignore),
+variables → [`.env.production.example`](.env.production.example).
 
 ---
 
 ## Prérequis
 
-- Compte **Railway** et compte **Vercel**, connectés à GitHub (`Abdeladem-makeone/DYNIC_ERP`).
-- Les chaînes de connexion Supabase (`DATABASE_URL` pooler + `DIRECT_URL` directe).
-- Deux secrets JWT forts :
+- Compte **Vercel** connecté au GitHub `Abdeladem-makeone/DYNIC_ERP`.
+- Chaînes Supabase (`DATABASE_URL` pooler + `DIRECT_URL`).
+- Secrets générés :
   ```bash
   openssl rand -base64 48   # JWT_SECRET
   openssl rand -base64 48   # JWT_REFRESH_SECRET (différent)
+  openssl rand -hex 32      # CRON_SECRET
   ```
 
 ---
 
-## Étape 1 — Backend sur Railway
+## Étape 1 — Importer le projet
 
-1. **New Project → Deploy from GitHub repo →** `Abdeladem-makeone/DYNIC_ERP`.
-2. Branche : `restyle/gestion-commerciale` (branche par défaut du repo).
-   Railway détecte automatiquement `railway.json` (build Nixpacks + `prisma generate` +
-   `prisma db push`, start `node server/index.js`, healthcheck `/api/health`).
-3. Onglet **Variables** — coller (voir `.env.production.example` pour le détail) :
-
-   | Variable | Valeur |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `DATABASE_URL` | chaîne **pooler** Supabase (`...pooler.supabase.com:5432/postgres?connection_limit=1`) |
-   | `DIRECT_URL` | chaîne **directe** Supabase |
-   | `JWT_SECRET` | `openssl rand -base64 48` |
-   | `JWT_REFRESH_SECRET` | autre `openssl rand -base64 48` |
-   | `ALLOWED_ORIGINS` | `https://<projet>.vercel.app` *(à compléter après l'étape 2)* |
-   | `APP_URL` | `https://<projet>.vercel.app` *(idem)* |
-
-   ⚠️ Ne **pas** définir `PORT` : Railway l'injecte, le serveur lit `process.env.PORT`.
-
-4. **Settings → Networking → Generate Domain**. Copier l'URL, ex.
-   `https://dynic-erp-production.up.railway.app`.
-5. Vérifier : `curl https://<railway-url>/api/health` → `{"status":"ok",...}`.
+1. Vercel → **Add New → Project → Import Git Repository →** `Abdeladem-makeone/DYNIC_ERP`.
+2. Branche de production : `restyle/gestion-commerciale` (branche par défaut du repo).
+3. **Framework Preset : Vite** (auto-détecté). Root Directory : `./`.
+   Build Command / Output : lus depuis `vercel.json` — ne rien changer.
+4. **Ne pas déployer tout de suite** → d'abord les variables (étape 2).
 
 ---
 
-## Étape 2 — Frontend sur Vercel
+## Étape 2 — Variables d'environnement
 
-1. **Add New → Project → Import Git Repository →** `Abdeladem-makeone/DYNIC_ERP`.
-2. Framework **Vite** (auto-détecté). Root Directory : `./`. Build / Output : lus depuis
-   `vercel.json` (`npm run build` → `dist`).
-3. Aucune variable d'environnement nécessaire (le proxy `/api` gère tout).
-   *(Alternative sans proxy : définir `VITE_API_URL=https://<railway-url>` et mettre
-   `COOKIE_SAMESITE=none` sur Railway — non recommandé, cross-site.)*
-4. **Deploy**. Copier l'URL de production, ex. `https://dynic-erp.vercel.app`.
+Vercel → Project → **Settings → Environment Variables** (scope **Production**) :
+
+| Variable | Valeur |
+|---|---|
+| `DATABASE_URL` | chaîne **pooler** Supabase (`...pooler.supabase.com:5432/postgres?connection_limit=1`) |
+| `DIRECT_URL` | chaîne **directe** Supabase |
+| `JWT_SECRET` | `openssl rand -base64 48` |
+| `JWT_REFRESH_SECRET` | autre `openssl rand -base64 48` |
+| `APP_URL` | `https://<projet>.vercel.app` (l'URL que Vercel vient d'attribuer) |
+| `CRON_SECRET` | `openssl rand -hex 32` |
+| `ALLOWED_ORIGINS` | *(optionnel)* domaine perso si ajouté, sinon laisser vide |
+
+`NODE_ENV` est mis à `production` par Vercel automatiquement — ne pas l'ajouter.
 
 ---
 
-## Étape 3 — Câblage des URLs
+## Étape 3 — Déployer
 
-1. **`vercel.json`** — remplacer le placeholder par l'URL Railway :
-   ```json
-   { "source": "/api/:path*", "destination": "https://<railway-url>/api/:path*" }
-   ```
-   Committer + pousser → Vercel redéploie automatiquement.
-2. **Railway → Variables** — mettre `ALLOWED_ORIGINS` et `APP_URL` à l'URL Vercel exacte,
-   puis **Redeploy**.
+**Deploy**. Le build fait : `npm install` (→ `postinstall` = `prisma generate` avec le
+binaire `rhel-openssl-3.0.x`) puis `npm run build` (Vite → `dist/`). Les fichiers `api/`
+deviennent des fonctions serverless.
+
+Après le premier déploiement, créer l'admin sur la base de prod (si pas déjà fait) :
+
+```bash
+# en local, avec le DATABASE_URL de prod dans l'environnement
+DATABASE_URL="<prod pooler url>" DIRECT_URL="<prod direct url>" npm run reset-admin
+```
 
 ---
 
 ## Étape 4 — Vérification
 
-- Ouvrir `https://<projet>.vercel.app` → écran de connexion.
-- Se connecter avec `admin@dynic.ma` / `Admin@2026` (créé par `npm run reset-admin`).
-  Si le compte n'existe pas encore sur la base de prod :
-  Railway → service → **⋮ → Run command** → `npm run reset-admin`.
-- `curl https://<projet>.vercel.app/api/health` → `200`.
-- Créer un devis, exporter le PDF, se déconnecter / reconnecter (teste le refresh cookie).
+- `curl https://<projet>.vercel.app/api/health` → `{"status":"ok",...}`
+- Ouvrir `https://<projet>.vercel.app` → connexion `admin@dynic.ma` / `Admin@2026`.
+- Créer un devis, exporter le PDF, se déconnecter / reconnecter (teste le cookie refresh).
+- Vercel → Project → **Cron Jobs** : `/api/cron/relances` visible, planifié à 07:00.
+- Vercel → Project → **Logs** (Functions) pour tout diagnostic.
 
 ---
 
-## Points d'attention
+## Limites & points d'attention (serverless)
 
-- **Supabase free tier** se met en pause après quelques minutes d'inactivité → premières
-  requêtes en erreur/lenteur. Pour une vraie prod : passer la base en tier payant, ou
-  garder un ping régulier sur `/api/health`.
-- **`prisma db push` à chaque build Railway** : synchronise le schéma sans migration.
-  Si un jour vous introduisez des migrations (`prisma/migrations/`), remplacer par
-  `npx prisma migrate deploy` dans `railway.json`.
-- **`connection_limit=1`** (pooler) : toutes les requêtes DB se sérialisent. Sous charge,
-  augmenter la limite / utiliser un pooler dédié.
-- **Secrets** : ne jamais committer `.env`. Rotation des secrets JWT = déconnexion de
-  toutes les sessions (attendu).
-- **Domaine perso** : l'ajouter côté Vercel, puis l'ajouter à `ALLOWED_ORIGINS` (Railway)
-  et `APP_URL`.
-- **Previews Vercel** : les URLs de preview (aléatoires) ne sont pas dans `ALLOWED_ORIGINS`
-  et ne pourront pas s'authentifier contre le backend de prod — comportement voulu.
+| Sujet | Détail |
+|---|---|
+| **Corps de requête** | Vercel plafonne à ~**4,5 Mo**. L'import de sauvegarde d'une grosse base peut échouer — le faire en local contre la prod si besoin. |
+| **Timeout fonction** | `maxDuration: 60` dans `vercel.json` (nécessite le plan **Pro** ; en Hobby : 10 s). Génération PDF / export lourd à surveiller. |
+| **Cold start** | Chaque invocation à froid recrée la connexion Prisma → 1re requête plus lente. |
+| **Connexions DB** | `connection_limit=1` + plusieurs lambdas concurrentes peut saturer le pooler Supabase. Monter la limite si charge. |
+| **Cron Hobby** | 1 exécution/jour max (`0 7 * * *` OK). Sous-quotidien = plan Pro. |
+| **Supabase free tier** | Se met en pause après quelques minutes → 503/lenteur au réveil. Passer en tier payant pour une vraie prod. |
+| **Schéma DB** | Pas de `prisma db push` au build. Quand le schéma change : `npx prisma db push` en local contre la prod, puis redéployer. |
+| **Logs fichier** | `logs/error.log` est ignoré en serverless (FS en lecture seule) — les logs partent sur stdout → visibles dans Vercel Logs. |
+
+---
+
+## Alternative : backend séparé sur Railway
+
+`railway.json` est conservé si vous préférez un backend persistant (pas de cold start,
+pas de limite de corps, cron natif). Dans ce cas : déployer `server/` sur Railway,
+remettre dans `vercel.json` un rewrite `/api/* → https://<railway>/api/*`, et régler
+`ALLOWED_ORIGINS` + `COOKIE_SAMESITE` selon que le proxy est utilisé ou non.

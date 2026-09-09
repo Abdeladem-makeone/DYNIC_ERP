@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server/index.js",
     "server": "node --watch server/index.js",
+    "postinstall": "prisma generate",
     "dev:full": "concurrently \"npm run server\" \"vite --port 3001\"",
     "dev": "vite",
     "build": "vite build",
