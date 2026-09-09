@@ -1,0 +1,16 @@
+# Rien de tout ça n'est nécessaire au build/runtime Vercel.
+.claude/
+everything-claude-code/
+docs/
+tests/
+server/tests/
+prisma/dev.db
+prisma/*.db
+*.log
+logs/
+.env
+.env.*
+!.env.production.example
+railway.json
+DEPLOYMENT.md
+README.md

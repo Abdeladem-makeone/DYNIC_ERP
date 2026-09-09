@@ -1,126 +1,288 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Design tokens ─────────────────────────────────────────────────────────── */
+
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 210 30% 10%;
+    /* Background & surface — DYNIC "Gestion commerciale" identity */
+    --background:       220 20% 97%;   /* #f6f7f9 */
+    --foreground:       215 39% 10%;   /* --ink #0f1722 */
 
-    --card: 0 0% 100%;
-    --card-foreground: 210 30% 10%;
+    --card:             0 0% 100%;     /* --paper */
+    --card-foreground:  215 39% 10%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 210 30% 10%;
+    --popover:          0 0% 100%;
+    --popover-foreground: 215 39% 10%;
 
-    --primary: 174 62% 42%;
+    /* Primary → --teal #18a78a */
+    --primary:          168 75% 37%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 20% 95%;
-    --secondary-foreground: 210 30% 15%;
+    /* Secondary */
+    --secondary:        216 17% 94%;
+    --secondary-foreground: 215 24% 20%;
 
-    --muted: 210 15% 93%;
-    --muted-foreground: 210 10% 50%;
+    /* Muted */
+    --muted:            216 17% 94%;   /* --neutral-bg #eef0f3 */
+    --muted-foreground: 215 12% 40%;   /* --ink-3 #5b6573 */
 
-    --accent: 174 40% 92%;
-    --accent-foreground: 174 62% 25%;
+    /* Accent → --teal-50 / --teal-600 */
+    --accent:           163 44% 94%;   /* #e8f6f2 */
+    --accent-foreground: 166 78% 32%;  /* #129174 */
 
-    --destructive: 0 72% 51%;
+    /* Destructive → --red #e23b2c */
+    --destructive:      5 76% 53%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 210 18% 89%;
-    --input: 210 18% 89%;
-    --ring: 174 62% 42%;
+    /* Border & input → --line #e5e8ec */
+    --border:           214 16% 91%;
+    --input:            214 16% 91%;
+    --ring:             168 75% 37%;
 
-    --radius: 0.625rem;
+    /* Border radius */
+    --radius:           0.5rem;        /* cards 8px */
+    --radius-btn:       0.375rem;      /* buttons 6px */
+    --radius-input:     0.375rem;      /* inputs 6px */
 
-    --sidebar-background: 210 30% 8%;
-    --sidebar-foreground: 210 10% 75%;
-    --sidebar-primary: 174 62% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 25% 14%;
-    --sidebar-accent-foreground: 210 10% 90%;
-    --sidebar-border: 210 25% 16%;
-    --sidebar-ring: 174 62% 50%;
-
-    --success: 152 60% 42%;
+    /* ── Semantic ── */
+    --success:          154 76% 27%;   /* --ok #117a4d */
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
+    --warning:          42 89% 38%;    /* --warn #b9860b */
     --warning-foreground: 0 0% 100%;
-    --info: 206 90% 54%;
-    --info-foreground: 0 0% 100%;
+    --info:             214 71% 41%;   /* --info #1f5fb4 */
+    --info-foreground:  0 0% 100%;
+
+    /* ── Sidebar → --ink #0f1722 base ── */
+    --sidebar-background:        215 39% 10%;  /* #0f1722 */
+    --sidebar-foreground:        214 16% 82%;  /* #cbd1d9 */
+    --sidebar-primary:           168 75% 40%;  /* teal accent */
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent:            218 30% 15%;  /* #1a2230 */
+    --sidebar-accent-foreground: 214 16% 92%;
+    --sidebar-border:            218 26% 18%;
+    --sidebar-ring:              168 75% 40%;
+  }
+
+  /* Dark mode */
+  .dark {
+    --background:       215 39% 6%;
+    --foreground:       210 20% 96%;
+    --card:             215 39% 10%;   /* --ink #0f1722 */
+    --card-foreground:  210 20% 96%;
+    --popover:          215 39% 10%;
+    --popover-foreground: 210 20% 96%;
+    --primary:          168 70% 42%;   /* teal, lifted for dark */
+    --primary-foreground: 0 0% 100%;
+    --secondary:        218 26% 16%;
+    --secondary-foreground: 210 20% 96%;
+    --muted:            218 26% 16%;
+    --muted-foreground: 215 14% 62%;
+    --accent:           218 26% 16%;
+    --accent-foreground: 168 60% 70%;
+    --destructive:      5 62% 42%;
+    --destructive-foreground: 210 20% 96%;
+    --border:           218 24% 17%;
+    --input:            218 24% 17%;
+    --ring:             168 70% 42%;
   }
 }
+
+/* ─── Base ──────────────────────────────────────────────────────────────────── */
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-border box-border;
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01', 'tnum';
+
+  /* ─── RTL / Arabe ──────────────────────────────────────────────────────── */
+  :root:lang(ar) body,
+  [dir="rtl"] body,
+  [dir="rtl"] {
+    font-family: 'Noto Sans Arabic', 'Inter', system-ui, sans-serif;
   }
+  }
+
+  h1 { @apply text-2xl font-bold leading-tight; }
+  h2 { @apply text-xl font-semibold leading-snug; }
+  h3 { @apply text-base font-semibold; }
 }
 
-@layer utilities {
-  .stat-card {
-    @apply bg-card rounded-xl border p-5 transition-all duration-200 hover:shadow-md;
+/* ─── Component layer ───────────────────────────────────────────────────────── */
+
+@layer components {
+
+  /* ── Card ── */
+  .card {
+    @apply bg-card rounded-lg border border-border p-4;
+    box-shadow: 0 1px 2px rgba(15,23,34,.04), 0 1px 0 rgba(15,23,34,.02);
   }
 
-  .data-table {
-    @apply w-full text-sm;
+  .card-hover {
+    @apply card transition-all duration-200 hover:shadow-md hover:-translate-y-px;
+  }
+
+  /* ── KPI Card with left accent bar ── */
+  .kpi-card {
+    @apply relative bg-card rounded-lg border border-border p-4 overflow-hidden;
+    box-shadow: 0 1px 2px rgba(15,23,34,.04), 0 1px 0 rgba(15,23,34,.02);
+  }
+
+  .kpi-card::before {
+    content: '';
+    @apply absolute left-0 top-0 bottom-0 w-[3px] rounded-l-lg;
+    background: hsl(var(--primary));
+  }
+
+  .kpi-card.kpi-success::before { background: hsl(var(--success)); }
+  .kpi-card.kpi-warning::before { background: hsl(var(--warning)); }
+  .kpi-card.kpi-danger::before  { background: hsl(var(--destructive)); }
+  .kpi-card.kpi-info::before    { background: hsl(var(--info)); }
+
+  /* ── Stat card (legacy compat) ── */
+  .stat-card {
+    @apply kpi-card transition-all duration-200 hover:shadow-md;
+  }
+
+  /* ── Table ── */
+  .data-table { @apply w-full text-sm; }
+
+  .data-table thead tr {
+    @apply bg-muted/50;
   }
 
   .data-table th {
-    @apply text-left px-4 py-3 text-muted-foreground font-medium text-xs uppercase tracking-wider border-b;
+    @apply text-left px-3.5 py-2.5 text-muted-foreground font-medium text-[11px] uppercase border-b border-border;
+    letter-spacing: .06em;
+    background: hsl(var(--secondary) / 0.6);
   }
 
   .data-table td {
-    @apply px-4 py-3 border-b;
+    @apply px-3.5 py-3 border-b text-[13px];
+    border-color: hsl(var(--border) / 0.6);
   }
 
-  .data-table tr:hover td {
-    @apply bg-muted/40;
+  .data-table tbody tr {
+    @apply transition-colors duration-150;
+  }
+
+  .data-table tbody tr:hover td {
+    @apply bg-primary/5;
+  }
+
+  .data-table tbody tr:last-child td { @apply border-b-0; }
+
+  /* ── Badges ── */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
   }
 
   .badge-success {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-    background-color: hsl(var(--success) / 0.12);
+    @apply badge;
+    background: hsl(var(--success) / 0.12);
     color: hsl(var(--success));
   }
 
   .badge-warning {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-    background-color: hsl(var(--warning) / 0.12);
+    @apply badge;
+    background: hsl(var(--warning) / 0.12);
     color: hsl(var(--warning));
   }
 
   .badge-info {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-    background-color: hsl(var(--info) / 0.12);
+    @apply badge;
+    background: hsl(var(--info) / 0.12);
     color: hsl(var(--info));
   }
 
   .badge-destructive {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-    background-color: hsl(var(--destructive) / 0.12);
+    @apply badge;
+    background: hsl(var(--destructive) / 0.12);
     color: hsl(var(--destructive));
   }
 
   .badge-primary {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-    background-color: hsl(var(--primary) / 0.12);
+    @apply badge;
+    background: hsl(var(--primary) / 0.12);
     color: hsl(var(--primary));
   }
 
+  .badge-neutral {
+    @apply badge bg-muted text-muted-foreground;
+  }
+
+  /* ── Alert strip ── */
+  .alert-strip {
+    @apply relative flex items-start gap-3 p-3 rounded-lg border-l-4 text-sm;
+  }
+
+  .alert-strip.alert-success { @apply bg-green-50  border-green-400  text-green-800; }
+  .alert-strip.alert-warning { @apply bg-amber-50  border-amber-400  text-amber-800; }
+  .alert-strip.alert-danger  { @apply bg-red-50    border-red-400    text-red-800; }
+  .alert-strip.alert-info    { @apply bg-blue-50   border-blue-400   text-blue-800; }
+
+  /* ── Module header ── */
   .module-header {
     @apply flex items-center justify-between mb-6;
   }
 
   .module-title {
     @apply text-2xl font-bold text-foreground;
+  }
+
+  /* ── Sidebar nav item active state ── */
+  .nav-item-active {
+    @apply relative;
+  }
+
+  .nav-item-active::before {
+    content: '';
+    @apply absolute left-0 top-[4px] bottom-[4px] w-[3px] rounded-r;
+    background: hsl(var(--sidebar-primary));
+  }
+}
+
+/* ─── Utilities ─────────────────────────────────────────────────────────────── */
+
+@layer utilities {
+  /* Shadows */
+  .shadow-card {
+    box-shadow: 0 1px 2px rgba(15,23,34,.04), 0 1px 0 rgba(15,23,34,.02);
+  }
+
+  .shadow-card-hover {
+    box-shadow: 0 8px 24px -10px rgba(15,23,34,.18), 0 2px 6px rgba(15,23,34,.05);
+  }
+
+  /* Spacing helpers matching 4/8/12/16/24/32/48 scale */
+  .page-padding { @apply p-6; }
+  .section-gap  { @apply gap-4; }
+  .card-gap     { @apply gap-4; }
+
+  /* Scrollbar */
+  .scrollbar-thin::-webkit-scrollbar       { width: 4px; height: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track  { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb  { @apply bg-border rounded-full; }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover { @apply bg-muted-foreground/40; }
+
+  /* Micro-interaction base */
+  .interactive {
+    @apply transition-all duration-200 cursor-pointer;
+  }
+
+  .interactive:hover {
+    @apply opacity-90;
   }
 }

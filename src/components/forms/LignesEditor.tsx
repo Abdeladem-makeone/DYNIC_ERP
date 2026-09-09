@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiGet } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, Package, Wrench, Box } from "lucide-react";
+import { Plus, Trash2, Package, Wrench, Box, Layers } from "lucide-react";
 import {
   CatalogueItem, Ligne, CATALOGUE_PRODUITS, CATALOGUE_SERVICES, UNITES, TAUX_TVA,
   newLigne, ligneHT, fmt, nextLigneId,
@@ -14,33 +14,58 @@ export type { Ligne };
 
 // ─── Hook catalogue dynamique ─────────────────────────────────────────────────
 
-function useCatalogue() {
-  const { data = [] } = useQuery<CatalogueItem[]>({
+export function useCatalogue() {
+  const { data: raw = [] } = useQuery<any[]>({
     queryKey: ["catalogue"],
     queryFn: async () => {
-      const res = await apiFetch("/api/catalogue");
+      const res = await apiFetch("/api/produits/catalogue");
       if (!res.ok) return [];
-      return res.json();
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json.items ?? json.data ?? []);
     },
     staleTime: 30_000,
   });
 
-  const actifs = data.filter(a => a.actif !== false);
-  const produits: CatalogueItem[] = actifs.filter(a => (a as any).type === "Produit").length > 0
-    ? [...actifs.filter(a => (a as any).type === "Produit"), { ref: "NOUVEAU", designation: "— Nouveau produit —", unite: "pcs", prixUnitaire: 0 }]
+  // Map DB fields → CatalogueItem shape — conserve dbId + type pour COMPOSE
+  const data: CatalogueItem[] = raw.map(p => ({
+    dbId:         p.id,
+    ref:          p.reference ?? p.ref ?? "",
+    designation:  p.nom ?? p.designation ?? "",
+    description:  p.description,
+    unite:        p.unite ?? "pcs",
+    prixUnitaire: Number(p.prix ?? p.prixUnitaire ?? 0),
+    tva:          Number(p.tva ?? 20),
+    categorie:    p.categorie,
+    type:         p.type,           // PRODUIT | SERVICE | COMPOSE
+    cout:         Number(p.cout ?? 0),
+    imageUrl:     p.imageUrl ?? null,
+    actif:        p.actif ?? true,
+  }));
+
+  // Seuls les articles actifs et vendables apparaissent dans les sélecteurs de vente
+  const actifs = data.filter(a => a.actif !== false && (a as any).vendable !== false);
+
+  const produits: CatalogueItem[] = actifs.filter(a => a.type === "PRODUIT" || a.type === "COMPOSE").length > 0
+    ? [
+        ...actifs.filter(a => a.type === "PRODUIT" || a.type === "COMPOSE"),
+        { ref: "NOUVEAU", designation: "— Nouveau produit —", unite: "pcs", prixUnitaire: 0 },
+      ]
     : CATALOGUE_PRODUITS;
-  const services: CatalogueItem[] = actifs.filter(a => (a as any).type === "Service").length > 0
-    ? [...actifs.filter(a => (a as any).type === "Service"), { ref: "NOUVEAU", designation: "— Nouveau service —", unite: "forfait", prixUnitaire: 0 }]
+
+  const services: CatalogueItem[] = actifs.filter(a => a.type === "SERVICE").length > 0
+    ? [
+        ...actifs.filter(a => a.type === "SERVICE"),
+        { ref: "NOUVEAU", designation: "— Nouveau service —", unite: "forfait", prixUnitaire: 0 },
+      ]
     : CATALOGUE_SERVICES;
 
   return { produits, services };
 }
 
-// ─── Badge conditionnement ────────────────────────────────────────────────────
+// ─── Badge conditionnement ────────────────────────────��───────────────────────
 
 function CondBadge({ item }: { item: CatalogueItem }) {
   if (!item.condActive || !item.condType) return null;
-  const label = item.condUnite || `${item.condType} de ${item.condQte} ${item.unite}`;
   return (
     <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
       <Box size={9} /> 1 {item.condType} = {item.condQte} {item.unite}
@@ -49,7 +74,7 @@ function CondBadge({ item }: { item: CatalogueItem }) {
   );
 }
 
-// ─── Ligne individuelle ────────────────────────────────────────────────────────
+// ─── Ligne individuelle ──────────────────────────────���─────────────────────────
 
 function LigneRow({ ligne, onChange, onDelete, catalogue }: {
   ligne: Ligne;
@@ -57,26 +82,55 @@ function LigneRow({ ligne, onChange, onDelete, catalogue }: {
   onDelete: () => void;
   catalogue: { produits: CatalogueItem[]; services: CatalogueItem[] };
 }) {
-  const [condMode, setCondMode] = useState(false); // saisie par conditionnement
+  const [condMode, setCondMode] = useState(false);
+  const [loadingPrice, setLoadingPrice] = useState(false);
   const items = ligne.typeItem === "Produit" ? catalogue.produits : catalogue.services;
   const ht = ligneHT(ligne);
 
-  // Trouver l'item sélectionné dans le catalogue pour afficher le conditionnement
   const selectedItem = items.find(c => c.ref === ligne.ref);
   const hasCond = selectedItem?.condActive && selectedItem?.condQte && selectedItem.condQte > 1;
+  const isCompose = selectedItem?.type === "COMPOSE";
 
-  const handleRef = (ref: string) => {
+  const handleRef = async (ref: string) => {
     setCondMode(false);
     if (ref === "NOUVEAU" || ref === "") {
-      onChange({ ...ligne, ref: "NOUVEAU", designation: "", prixUnitaire: 0, unite: ligne.typeItem === "Service" ? "forfait" : "pcs" });
+      onChange({ ...ligne, ref: "NOUVEAU", produitId: null, designation: "", prixUnitaire: 0, unite: ligne.typeItem === "Service" ? "forfait" : "pcs" });
       return;
     }
     const item = items.find(c => c.ref === ref);
-    if (item) onChange({ ...ligne, ref, designation: item.designation, prixUnitaire: item.prixUnitaire, unite: item.unite, tva: item.tva ?? ligne.tva });
+    if (!item) return;
+
+    // Base update
+    const updated: Ligne = {
+      ...ligne,
+      ref,
+      produitId:    item.dbId ?? null,
+      designation:  item.designation,
+      prixUnitaire: item.prixUnitaire,
+      unite:        item.unite,
+      tva:          item.tva ?? ligne.tva,
+    };
+    onChange(updated);
+
+    // Pour les produits COMPOSÉ → récupérer le prix calculé (BOM)
+    if (item.type === "COMPOSE" && item.dbId) {
+      setLoadingPrice(true);
+      try {
+        const res = await apiGet<{ prixCalcule: number; coutBOM: number }>(`/api/produits/${item.dbId}/prix-calcule`);
+        // Si le prix de vente du produit est défini on l'utilise, sinon le coût BOM
+        onChange({
+          ...updated,
+          prixUnitaire: item.prixUnitaire > 0 ? item.prixUnitaire : res.coutBOM,
+        });
+      } catch {
+        // keep catalogue price
+      } finally {
+        setLoadingPrice(false);
+      }
+    }
   };
 
   const handleCondQteChange = (val: number) => {
-    // Convertir la saisie en conditionnements → unités de base
     const condQte = selectedItem?.condQte ?? 1;
     onChange({ ...ligne, quantite: +(val * condQte).toFixed(4) });
   };
@@ -108,11 +162,20 @@ function LigneRow({ ligne, onChange, onDelete, catalogue }: {
           <SelectContent>
             {items.map(c => (
               <SelectItem key={c.ref} value={c.ref}>
-                {c.ref !== "NOUVEAU" && <span className="text-muted-foreground text-xs mr-1">{c.ref}</span>}
-                {c.designation}
-                {c.condActive && c.condType && (
-                  <span className="ml-2 text-[10px] text-amber-600">📦 {c.condType}</span>
-                )}
+                <span className="flex items-center gap-1.5">
+                  {c.type === "COMPOSE" && <Layers size={10} className="text-amber-600 shrink-0" />}
+                  {c.imageUrl && (
+                    <img src={c.imageUrl} alt="" className="w-4 h-4 rounded object-cover shrink-0" />
+                  )}
+                  {c.ref !== "NOUVEAU" && <span className="text-muted-foreground text-xs">{c.ref}</span>}
+                  <span>{c.designation}</span>
+                  {c.type === "COMPOSE" && (
+                    <span className="text-[9px] px-1 rounded bg-amber-100 text-amber-700">COMPOSÉ</span>
+                  )}
+                  {c.condActive && c.condType && (
+                    <span className="text-[10px] text-amber-600">📦 {c.condType}</span>
+                  )}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -123,8 +186,17 @@ function LigneRow({ ligne, onChange, onDelete, catalogue }: {
         </button>
       </div>
 
+      {/* COMPOSÉ info */}
+      {isCompose && (
+        <div className="flex items-center gap-2 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-700">
+          <Layers size={12} />
+          <span className="font-medium">Produit composé</span>
+          <span className="text-amber-600/70">— prix calculé depuis la nomenclature BOM</span>
+        </div>
+      )}
+
       {/* Conditionnement info + toggle */}
-      {hasCond && selectedItem && (
+      {hasCond && selectedItem && !isCompose && (
         <div className="flex items-center gap-2">
           <CondBadge item={selectedItem} />
           <button
@@ -169,10 +241,11 @@ function LigneRow({ ligne, onChange, onDelete, catalogue }: {
               <SelectContent>{UNITES.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
             </Select>
           )},
-          { label: "PU HT (MAD)", content: (
+          { label: loadingPrice ? "PU (calcul…)" : "PU HT (MAD)", content: (
             <Input type="number" min="0" step="0.01" value={ligne.prixUnitaire}
               onChange={e => onChange({ ...ligne, prixUnitaire: +e.target.value })}
-              className="h-8 text-sm text-right px-1" />
+              className={`h-8 text-sm text-right px-1 ${loadingPrice ? "opacity-50" : ""}`}
+              disabled={loadingPrice} />
           )},
           { label: "Remise %", content: (
             <Input type="number" min="0" max="100" step="0.5" value={ligne.remise}
@@ -201,7 +274,7 @@ function LigneRow({ ligne, onChange, onDelete, catalogue }: {
   );
 }
 
-// ─── Éditeur de lignes complet ────────────────────────────────────────────────
+// ─── Éditeur de lignes complet ───────────────────��────────────────────────────
 
 export function LignesEditor({ lignes, onChange }: {
   lignes: Ligne[];
@@ -246,7 +319,7 @@ export function LignesEditor({ lignes, onChange }: {
   );
 }
 
-// ─── Bloc totaux ───────────────────────────────────────────────────────────────
+// ─── Bloc totaux ──────────────────────────────────────────────────��────────────
 
 export function TotauxBloc({ lignes }: { lignes: Ligne[] }) {
   const ht = lignes.reduce((s, l) => s + ligneHT(l), 0);

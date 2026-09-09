@@ -2,6 +2,7 @@
 
 export interface CatalogueItem {
   id?: number;
+  dbId?: string;      // UUID Prisma (pour produitId dans les lignes)
   ref: string;
   designation: string;
   description?: string;
@@ -9,6 +10,9 @@ export interface CatalogueItem {
   prixUnitaire: number;
   tva?: number;
   categorie?: string;
+  type?: string;      // PRODUIT | SERVICE | COMPOSE
+  cout?: number;      // coût de revient (BOM pour COMPOSE)
+  imageUrl?: string | null;
   // Conditionnement
   condActive?: boolean;
   condType?: string;   // Boîte, Carton, Rouleau…
@@ -52,6 +56,7 @@ export const TAUX_TVA = [0, 7, 10, 14, 20];
 export interface Ligne {
   id: number;
   typeItem: "Produit" | "Service";
+  produitId?: string | null;  // UUID Prisma du produit sélectionné
   ref: string;
   designation: string;
   description: string;
@@ -93,3 +98,82 @@ export const tvaDetails = (lignes: Ligne[]) =>
     const base = lignes.filter(l => l.tva === taux).reduce((s, l) => s + ligneHT(l), 0);
     return { taux, base, montant: +(base * taux / 100).toFixed(2) };
   }).filter(t => t.base > 0);
+
+// ─── Totaux document (remise globale % + acompte) ────────────────────────────
+// Porté du prototype « DYNIC — Gestion commerciale » (calcDoc). Variante % only :
+// l'API accepte remiseGlobal en pourcentage et acompte pour devis/commande.
+
+export interface TvaGroup { taux: number; base: number; montant: number; }
+
+export interface DocTotals {
+  sousTotal: number;   // somme des lignes HT (avant remise globale)
+  remise:    number;   // montant de la remise globale
+  totalHT:   number;   // sousTotal - remise
+  tvaGroups: TvaGroup[];
+  totalTVA:  number;
+  totalTTC:  number;
+  acompte:   number;
+  netAPayer: number;   // totalTTC - acompte
+}
+
+export const calcDoc = (
+  lignes: Ligne[],
+  opts: { remiseGlobalPct?: number; acompte?: number } = {},
+): DocTotals => {
+  const remiseGlobalPct = opts.remiseGlobalPct ?? 0;
+  const acompte = opts.acompte ?? 0;
+
+  const sousTotal = lignes.reduce((s, l) => s + ligneHT(l), 0);
+  const remise    = +(sousTotal * remiseGlobalPct / 100).toFixed(2);
+  const totalHT   = Math.max(0, +(sousTotal - remise).toFixed(2));
+  const factor    = sousTotal > 0 ? totalHT / sousTotal : 1;
+
+  const groups: Record<number, TvaGroup> = {};
+  for (const l of lignes) {
+    const adjHT = ligneHT(l) * factor;
+    const taux  = l.tva || 0;
+    if (!groups[taux]) groups[taux] = { taux, base: 0, montant: 0 };
+    groups[taux].base    += adjHT;
+    groups[taux].montant += adjHT * taux / 100;
+  }
+  const tvaGroups = Object.values(groups)
+    .map(g => ({ taux: g.taux, base: +g.base.toFixed(2), montant: +g.montant.toFixed(2) }))
+    .filter(g => g.base > 0)
+    .sort((a, b) => a.taux - b.taux);
+
+  const totalTVA  = +tvaGroups.reduce((s, g) => s + g.montant, 0).toFixed(2);
+  const totalTTC  = +(totalHT + totalTVA).toFixed(2);
+  const netAPayer = +(totalTTC - acompte).toFixed(2);
+
+  return { sousTotal: +sousTotal.toFixed(2), remise, totalHT, tvaGroups, totalTVA, totalTTC, acompte, netAPayer };
+};
+
+// ─── Montant en toutes lettres (MAD) ────────────────────────────────────────
+// Déplacé depuis components/forms/ApercuDocument.tsx pour partage avec DocumentA4.
+
+const _U = ["","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf"];
+const _T = ["","","vingt","trente","quarante","cinquante","soixante","soixante","quatre-vingt","quatre-vingt"];
+function _diz(n: number): string {
+  if (n < 20) return _U[n];
+  const t = Math.floor(n / 10), u = n % 10;
+  if (t === 7 || t === 9) return _T[t] + (u === 1 && t === 7 ? "-et-" : "-") + _U[10 + u];
+  if (u === 0) return _T[t] + (t === 8 ? "s" : "");
+  if (u === 1 && t !== 8) return _T[t] + "-et-un";
+  return _T[t] + "-" + _U[u];
+}
+function _cent(n: number): string {
+  if (n < 100) return _diz(n);
+  const c = Math.floor(n / 100), r = n % 100;
+  return (c === 1 ? "" : _U[c] + "-") + "cent" + (r === 0 && c > 1 ? "s" : r > 0 ? "-" + _diz(r) : "");
+}
+export function montantEnLettres(n: number): string {
+  const entier = Math.floor(n), centimes = Math.round((n - entier) * 100);
+  if (entier === 0) return "Zéro dirham";
+  let s = "";
+  if (entier >= 1_000_000) { const m = Math.floor(entier / 1_000_000); s += _cent(m) + (m === 1 ? " million " : " millions "); }
+  if (entier >= 1_000) { const k = Math.floor(entier / 1_000) % 1_000; if (k === 1) s += "mille "; else if (k > 1) s += _cent(k) + " mille "; }
+  const r = entier % 1_000; if (r > 0) s += _cent(r);
+  s = s.trim() + (entier > 1 ? " dirhams" : " dirham");
+  if (centimes > 0) s += " et " + _diz(centimes) + (centimes > 1 ? " centimes" : " centime");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

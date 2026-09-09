@@ -6,25 +6,37 @@ import { ChevronsUpDown, Check, Building2, Briefcase, User, Plus } from "lucide-
 import { apiFetch } from "@/lib/api";
 
 interface ClientCRM {
-  id: number;
-  type: string;
+  id: string;
+  type: string;   // enum: ENTREPRISE | PARTICULIER | PROFESSION_LIBERALE
   nom: string;
-  contact: string;
-  email: string;
-  telephone: string;
-  ville: string;
-  statut: string;
+  contact?: string;
+  email?: string;
+  telephone?: string;
+  ville?: string;
+  statut: string; // enum: PROSPECT | CLIENT | INACTIF
 }
 
-const typeIcon: Record<string, React.ReactNode> = {
-  "Société":             <Building2 size={12} />,
-  "Profession libérale": <Briefcase size={12} />,
-  "Particulier":         <User size={12} />,
+const TYPE_ICON: Record<string, React.ReactNode> = {
+  ENTREPRISE:          <Building2 size={12} />,
+  PROFESSION_LIBERALE: <Briefcase size={12} />,
+  PARTICULIER:         <User size={12} />,
 };
 
-export function ClientSelector({ value, onChange, placeholder = "Rechercher un client…" }: {
+const STATUT_LABEL: Record<string, string> = {
+  CLIENT:   "Client",
+  PROSPECT: "Prospect",
+  INACTIF:  "Inactif",
+};
+
+export function ClientSelector({
+  value,
+  onChange,
+  onSelect,
+  placeholder = "Rechercher un client…",
+}: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (nom: string) => void;
+  onSelect?: (client: { id: string; nom: string }) => void;
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,7 +46,8 @@ export function ClientSelector({ value, onChange, placeholder = "Rechercher un c
     queryFn: async () => {
       const res = await apiFetch("/api/clients");
       if (!res.ok) return [];
-      return res.json();
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json.items ?? json.data ?? []);
     },
   });
 
@@ -51,7 +64,7 @@ export function ClientSelector({ value, onChange, placeholder = "Rechercher un c
         >
           {selected ? (
             <span className="flex items-center gap-2">
-              <span className="text-muted-foreground">{typeIcon[selected.type]}</span>
+              <span className="text-muted-foreground">{TYPE_ICON[selected.type] ?? <Building2 size={12} />}</span>
               <span className="font-medium">{selected.nom}</span>
               {selected.ville && <span className="text-muted-foreground text-xs">· {selected.ville}</span>}
             </span>
@@ -66,29 +79,33 @@ export function ClientSelector({ value, onChange, placeholder = "Rechercher un c
           <CommandInput placeholder="Nom, ville, type…" />
           <CommandList>
             <CommandEmpty>
-              {clients.length === 0
-                ? "Aucun client dans le CRM."
-                : "Aucun client trouvé."}
+              {clients.length === 0 ? "Aucun client dans le CRM." : "Aucun client trouvé."}
             </CommandEmpty>
             {clients.length > 0 && (
               <CommandGroup heading={`${clients.length} client${clients.length > 1 ? "s" : ""}`}>
                 {clients.map(c => (
                   <CommandItem
                     key={c.id}
-                    value={`${c.nom} ${c.ville} ${c.type} ${c.contact}`}
-                    onSelect={() => { onChange(c.nom); setOpen(false); }}
+                    value={`${c.nom} ${c.ville ?? ""} ${c.type}`}
+                    onSelect={() => {
+                      onChange(c.nom);
+                      onSelect?.({ id: c.id, nom: c.nom });
+                      setOpen(false);
+                    }}
                     className="flex items-center gap-3 py-2.5"
                   >
                     <Check size={14} className={value === c.nom ? "opacity-100" : "opacity-0"} />
-                    <span className="text-muted-foreground shrink-0">{typeIcon[c.type] ?? <Building2 size={12} />}</span>
+                    <span className="text-muted-foreground shrink-0">{TYPE_ICON[c.type] ?? <Building2 size={12} />}</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{c.nom}</p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {[c.contact, c.ville, c.statut].filter(Boolean).join(" · ")}
+                        {[c.contact, c.ville, STATUT_LABEL[c.statut] ?? c.statut].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${c.statut === "Client" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
-                      {c.statut}
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
+                      c.statut === "CLIENT" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"
+                    }`}>
+                      {STATUT_LABEL[c.statut] ?? c.statut}
                     </span>
                   </CommandItem>
                 ))}
