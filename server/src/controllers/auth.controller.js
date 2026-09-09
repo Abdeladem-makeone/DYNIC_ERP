@@ -1,9 +1,15 @@
 import { authService } from '../services/auth.service.js';
 
+// Déploiement recommandé : le frontend Vercel proxifie /api/* vers le backend
+// Railway → tout est same-origin, SameSite=Strict fonctionne.
+// Si vous exposez le backend sur un domaine distinct SANS proxy (appels
+// cross-site), mettez COOKIE_SAMESITE=none (implique Secure, donc HTTPS).
+const IS_PROD   = process.env.NODE_ENV === 'production';
+const SAME_SITE = process.env.COOKIE_SAMESITE || 'strict';
 const REFRESH_COOKIE = {
   httpOnly: true,
-  secure:   process.env.NODE_ENV === 'production',
-  sameSite: 'strict',
+  secure:   IS_PROD || SAME_SITE === 'none',
+  sameSite: SAME_SITE,
   maxAge:   7 * 24 * 60 * 60 * 1000,
 };
 

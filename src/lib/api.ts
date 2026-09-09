@@ -27,7 +27,7 @@ let _refreshing: Promise<string | null> | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {
   if (_refreshing) return _refreshing;
-  _refreshing = fetch("/api/auth/refresh", { method: "POST", credentials: "include" })
+  _refreshing = fetch(`${API_BASE}/api/auth/refresh`, { method: "POST", credentials: "include" })
     .then(async (res) => {
       if (!res.ok) {
         notifySessionExpired();
