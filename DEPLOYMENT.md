@@ -5,12 +5,12 @@ Frontend **et** backend sur un seul projet Vercel.
 ```
 https://<projet>.vercel.app
   ├─ /                 → SPA React/Vite (build statique, dossier dist/)
-  └─ /api/*            → fonction serverless  api/index.js  (app Express)
+  └─ /api/*            → fonction serverless  api/[...path].js  (app Express)
                             └─►  Supabase PostgreSQL
   cron quotidien 07:00 → /api/cron/relances   (relances factures J+7 / J+15)
 ```
 
-- **`api/index.js`** — catch-all : réutilise l'app Express existante
+- **`api/[...path].js`** — catch-all : réutilise l'app Express existante
   (`createApp()` de `server/src/app.js`) comme handler serverless.
 - **`api/cron/relances.js`** — remplace le `setInterval` de `server/index.js`
   (impossible en serverless), déclenché par un **Vercel Cron** (`vercel.json`).
