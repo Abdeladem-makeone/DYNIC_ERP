@@ -13,6 +13,8 @@
     { "path": "/api/cron/relances", "schedule": "0 7 * * *" }
   ],
   "rewrites": [
+    { "source": "/api/cron/:path*", "destination": "/api/cron/:path*" },
+    { "source": "/api/:path*", "destination": "/api" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
